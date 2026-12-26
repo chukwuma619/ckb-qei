@@ -14,6 +14,17 @@ at least one cell in a committed transaction). It does not mean stolen, at risk 
 computer that exists now. See [METHODOLOGY.md](METHODOLOGY.md) for exact definitions, validation design,
 and blind spots.
 
+## Latest Snapshot (Blocks 21,360,480–21,362,259)
+
+Full report: [REPORT.md](REPORT.md) · Static page: https://chukwuma619.github.io/ckb-qei/
+
+| Metric | Value |
+|---|---:|
+| Default-lock CKB under spent locks (full count) | **69.93%** (32.90B / 47.04B CKB; 61,648 / 111,310 locks) |
+| Default-lock Nervos DAO exposed | **25.35%** (2.22B / 8.75B CKB; 17.30% deposited, 100.00% withdrawing) |
+| SPHINCS+ lock adoption | **273.5M CKB** (0.55% of supply; 146 cells; 51 locks; 92.80% in DAO) |
+| Validation | **600/600 passed** (0 failed, 0 inconclusive; 1 undetermined lock reported separately) |
+
 ## Quick start
 
 ```bash

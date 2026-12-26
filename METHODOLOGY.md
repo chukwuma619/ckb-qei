@@ -37,11 +37,13 @@ transaction on CKB mainnet has consumed a cell under that exact lock.
 
 Implementation (`qei/common.py: lock_has_spent`):
 - Query the RPC indexer's `get_transactions` with `script_search_mode = "exact"` for that lock.
-- Page alternately from the newest (`desc`) and oldest (`asc`) ends, up to 40 pages of 1,000 entries each way.
+- Page alternately from the newest (`desc`) and oldest (`asc`) ends, up to 40 pages of 1,000 entries each way,
+  stopping early if both ends meet or cross without encountering an input.
 - If any entry has `io_type == "input"`, return `True` (exposed).
-- If history is exhausted with no input entry, return `False` (not exposed).
-- If neither end exhausts history nor finds an input within the page cap, return `None` (**undetermined**).
-  Undetermined locks are always reported separately and never folded into exposed or not exposed.
+- If history is exhausted (or both ends meet) with no input entry, return `False` (not exposed).
+- If neither end exhausts history nor finds an input within the page/time cap (or transient errors persist),
+  return `None` (**undetermined**). Undetermined locks are always reported separately and never folded into
+  exposed or not exposed.
 
 Both lock-level counts and capacity-level (CKB) totals are reported. Level-1 is strictly a lower bound
 on CKB behind revealed keys (Section 6).
@@ -86,23 +88,30 @@ tests classifications independently of the indexer's `io_type` flag across all t
 For each class and each label (`exposed`, `not_exposed`), a seeded random sample of at least `N = 100`
 locks is drawn (`6 x 100 = 600` checks in total, default seed `20261217`):
 
-1. **Raw-transaction check of "exposed":** fetch the spending transaction, fetch the previous outputs of its
-   inputs to identify the lock's input group, rebuild the sighash-all message from raw transaction bytes
-   (tx hash, first group witness with `WitnessArgs.lock` zeroed, remaining group witnesses, trailing witnesses),
-   recover the compressed secp256k1 public key from the 65-byte signature, and confirm `blake160(pubkey) == args`.
-2. **Independent check of "not exposed":** list every transaction of the address through the CKB Explorer API
-   (a separate database from the RPC indexer) and confirm the address never appears in inputs. Truncated
-   `display_inputs` lists are resolved directly from raw transactions.
+1. **Raw-transaction check of "exposed":** page `get_transactions` from both `desc` and `asc` (1,000 entries/page)
+   to locate a spending transaction (skipping up to 10 transactions with > 300 inputs if a smaller spend exists),
+   fetch the previous outputs of its inputs to identify the lock's input group, rebuild the sighash-all message
+   from raw transaction bytes (tx hash, first group witness with `WitnessArgs.lock` zeroed, remaining group
+   witnesses, trailing witnesses), recover the compressed secp256k1 public key from the 65-byte signature, and
+   confirm `blake160(pubkey) == args`.
+2. **Independent check of "not exposed":** list the address's transactions through the CKB Explorer API
+   (a separate database from the RPC indexer), paginating both `time.desc` and `time.asc` for 501–1,000-tx
+   addresses (with overlap check) to work around Explorer's 500-row per-direction cap, and filtering spend checks
+   against `level1.py`'s `tip_at_end` block height. Confirm the address never appears in inputs; truncated
+   `display_inputs` lists are resolved via Explorer's `/api/v1/transactions/{hash}` endpoint with raw RPC fallback.
 3. **Explorer vs RPC transaction-count comparison:** for every sampled address, compare the Explorer's total
-   transaction count (`meta.total`) against the RPC indexer's unique `tx_hash` count. Any difference is
-   resolved from raw transactions and reported by category.
+   transaction count (`meta.total`) against the RPC indexer's unique transaction count using
+   `group_by_transaction = true` (up to 200 pages × 1,000 = 200,000 unique transactions). When counts differ,
+   both sides are compared by tx hash (distinguishing `exact_tx_set_explorer_meta_diff` when the sets match
+   despite Explorer's pagination counter), and any differing transactions are checked via Explorer's full-tx
+   endpoint with raw RPC fallback.
 4. **Cross-run monotonicity:** exposure is monotonic over time (`not_exposed -> exposed` is valid; `exposed -> not_exposed`
-   is a bug by definition). When a prior run's exposure cache is available, all overlapping locks are checked
-   and any regression is resolved from raw transactions.
-5. **Error intervals:** for each `(class, label)` stratum and overall, exact two-sided Clopper-Pearson 95%
-   confidence intervals are computed for the misclassification rate; when 0 failures occur in `n` conclusive
-   checks, the rule-of-three 95% upper bound (`3 / n`) is also reported. Undetermined locks are reported
-   separately per class.
+   is a bug by definition). When a prior completed run's exposure cache is available, all overlapping locks are
+   checked and any regression is resolved from raw transactions.
+5. **Error intervals:** for each `(class, label)` stratum and overall (deduplicated by unique lock per label
+   across overlapping classes), exact two-sided Clopper-Pearson 95% confidence intervals are computed for the
+   misclassification rate; when 0 failures occur in `n` conclusive checks, the rule-of-three 95% upper bound
+   (`3 / n`) is also reported. Undetermined locks are reported separately per class.
 
 ## 6. Blind spots and limits
 

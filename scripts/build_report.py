@@ -29,6 +29,24 @@ def fmt_b(x):
     return f"{x / 1e9:.2f}B"
 
 
+def fmt_compact_ckb(x):
+    if x is None:
+        return "n/a"
+    if x >= 1e9:
+        return f"{x / 1e9:.2f}B"
+    if x >= 1e6:
+        return f"{x / 1e6:.1f}M"
+    return fmt_ckb(x)
+
+
+def fmt_share_precise(x):
+    if x is None:
+        return "n/a"
+    if 0 < x < 0.001:
+        return f"{x * 100:.2f}%"
+    return f"{x * 100:.1f}%"
+
+
 def fmt_pct(x, decimals=2):
     if x is None:
         return "n/a"
@@ -59,6 +77,34 @@ def read_csv_rows(path, int_cols=(), float_cols=()):
                 out[k] = float(out[k])
         typed.append(out)
     return typed
+
+
+def html_horizontal_bars(items, title, chart_id):
+    """Build a responsive, accessible HTML/CSS horizontal bar chart (no JS/SVG text scaling issues)."""
+    if not items:
+        return ""
+    rows = []
+    for item in items:
+        pct = max(0.0, min(1.0, float(item["share"])))
+        pct_val = pct * 100.0
+        tone = item.get("tone", "teal")
+        fill_cls = f"bar-fill bar-{tone}" + (" bar-nonzero" if pct > 0 else "")
+        rows.append(
+            f'<div class="bar-row" role="listitem">'
+            f'<span class="bar-label">{html.escape(item["label"])}</span>'
+            f'<span class="bar-track" aria-hidden="true">'
+            f'<span class="{fill_cls}" style="--pct:{pct_val:.3f}%"></span>'
+            f'</span>'
+            f'<span class="bar-value">{html.escape(item["detail"])}</span>'
+            f'</div>'
+        )
+    return (
+        f'<section class="chart" aria-labelledby="{html.escape(chart_id)}">'
+        f'<h3 id="{html.escape(chart_id)}">{html.escape(title)}</h3>'
+        f'<div class="bar-list" role="list">'
+        + "\n".join(rows)
+        + "</div></section>"
+    )
 
 
 def svg_horizontal_bars(items, title, width=680, bar_h=24, gap=10):
@@ -346,6 +392,8 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
 
     if prev_cmp:
         in_ci = "inside" if prev_cmp["within_preview_bootstrap_95"] else "outside"
+        delta_exp = prev_cmp.get("preview_delta_explanation")
+        has_delta_summary = bool(delta_exp and delta_exp.get("summary"))
         prev_md = (
             f"The 17 Dec 2026 preview (blocks {prev_cmp['preview_tip_range'][0]:,}–{prev_cmp['preview_tip_range'][1]:,}) "
             f"estimated **{fmt_pct(prev_cmp['preview_estimate_exposed_share'])}** "
@@ -355,12 +403,14 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
             f"{fmt_pct(prev_cmp['preview_assumption_free_bounds'][1])}). "
             f"This full count measures **{fmt_pct(prev_cmp['full_count_exposed_share'])}** "
             f"({fmt_b(prev_cmp['full_count_exposed_ckb'])} CKB), which falls **{in_ci}** the preview bootstrap interval "
-            f"(delta: {prev_cmp['delta_share_vs_preview_estimate'] * 100:+.2f} percentage points). "
-            f"For small cells (< 1M CKB), the preview sample share was {fmt_pct(prev_cmp['preview_stratum_b_sample_exposed_share'])} "
-            f"versus {fmt_pct(prev_cmp['full_count_stratum_b_exposed_share'])} in the full count."
+            f"(delta: {prev_cmp['delta_share_vs_preview_estimate'] * 100:+.2f} percentage points)."
         )
-        delta_exp = prev_cmp.get("preview_delta_explanation")
-        if delta_exp and delta_exp.get("summary"):
+        if not has_delta_summary:
+            prev_md += (
+                f" For small cells (< 1M CKB), the preview sample share was {fmt_pct(prev_cmp['preview_stratum_b_sample_exposed_share'])} "
+                f"versus {fmt_pct(prev_cmp['full_count_stratum_b_exposed_share'])} in the full count."
+            )
+        else:
             heading = (
                 "Why the full count is outside the 17 Dec bootstrap interval:"
                 if not prev_cmp.get("within_preview_bootstrap_95")
@@ -371,7 +421,13 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         prev_md = "Preview comparison not available for this run."
 
     if recon:
-        diff_share_str = f"{recon['diff_share'] * 100:+.4f}%" if recon.get("diff_share") is not None else "n/a"
+        ds = recon.get("diff_share")
+        if ds is None:
+            diff_share_str = "n/a"
+        elif ds != 0 and abs(ds) < 1e-6:
+            diff_share_str = f"{ds * 100:+.5f}%"
+        else:
+            diff_share_str = f"{ds * 100:+.4f}%"
         recon_md = (
             f"Census capacity total (blocks {recon['census_heights'][0]:,}–{recon['census_heights'][1]:,}): "
             f"**{fmt_ckb(recon['census_total_ckb'], 2)} CKB**. "
@@ -412,16 +468,16 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         "**What \"exposed\" means in this report:** a lock is labelled *exposed* if at least one committed transaction on CKB mainnet has consumed a cell under that exact lock, which publishes its compressed secp256k1 public key recoverably in the witness. **Exposed means public key published on-chain. It does not mean stolen, at risk today, or breakable with any computer that exists now.** All observations come first; the conditional quantum interpretation is kept in a separate section below.\n\n---\n\n"
         "## 1. Observed On-Chain Figures\n\n### Headline Summary\n\n"
         "| Metric | Value | Source File |\n|---|---:|---|\n"
-        f"| Default lock ({BT}secp256k1_blake160{BT}) total CKB (census) | {fmt_ckb(census['secp256k1_blake160_total_ckb'])} CKB ({fmt_pct(census.get('secp_share_of_circulating'))} of Explorer circulating supply) | {BT}data/census.json{BT} |\n"
-        f"| Default lock total enumerated (full count, no sampling) | {fmt_ckb(tot['capacity_ckb'])} CKB across {fmt_int(tot['cells'])} cells and {fmt_int(tot['locks'])} locks | {BT}data/level1.json{BT} |\n"
-        f"| **Default lock CKB under locks that have spent (Level-1)** | **{fmt_ckb(tot['exposed_capacity_ckb'])} CKB ({fmt_pct(tot['exposed_share'])})** across {fmt_int(tot['exposed_locks'])} locks ({fmt_pct(tot['exposed_lock_share'])} of locks) | {BT}data/level1.json{BT} |\n"
-        f"| Default lock undetermined locks | {fmt_int(tot['undetermined_locks'])} {'lock' if tot['undetermined_locks'] == 1 else 'locks'} ({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB) | {BT}data/level1.json{BT} |\n"
-        f"| Large cells (>= 1M CKB) exposed | {fmt_ckb(sa['exposed_capacity_ckb'])} / {fmt_ckb(sa['capacity_ckb'])} CKB ({fmt_pct(sa['exposed_share'])}); {fmt_int(sa['exposed_locks'])}/{fmt_int(sa['locks'])} locks | {BT}data/level1.json{BT} |\n"
-        f"| Small cells (< 1M CKB) exposed (full count) | {fmt_ckb(sb['exposed_capacity_ckb'])} / {fmt_ckb(sb['capacity_ckb'])} CKB ({fmt_pct(sb['exposed_share'])}); {fmt_int(sb['exposed_locks'])}/{fmt_int(sb['locks'])} locks | {BT}data/level1.json{BT} |\n"
-        f"| Nervos DAO total CKB (all locks) | {fmt_ckb(census['dao_total_ckb'])} CKB ({fmt_int(census['dao_cells'])} cells) | {BT}data/census.json{BT} |\n"
-        f"| Nervos DAO deposit cross-check | {dao_xcheck_md} | {BT}data/census.json{BT} |\n"
-        f"| Default-lock Nervos DAO exposed (full count) | {fmt_ckb(dao['exposed_capacity_ckb'])} / {fmt_ckb(dao['capacity_ckb'])} CKB ({fmt_pct(dao['exposed_share'])}); {fmt_int(dao['exposed_locks'])}/{fmt_int(dao['locks'])} locks | {BT}data/level1.json{BT} |\n"
-        f"| SPHINCS+ lock adoption | {fmt_ckb(census['sphincs_plus_total_ckb'])} CKB ({fmt_pct(census.get('sphincs_plus_share_of_circulating'))} of supply), {fmt_int(census.get('sphincs_plus_cells'))} cells, {fmt_int(census.get('sphincs_plus_distinct_locks'))} distinct locks; {fmt_pct(census.get('sphincs_plus_share_in_dao'))} in Nervos DAO | {BT}data/census.json{BT} |\n\n"
+        f"| Default lock ({BT}secp256k1_blake160{BT}) total CKB (census) | {fmt_ckb(census['secp256k1_blake160_total_ckb'])} CKB ({fmt_pct(census.get('secp_share_of_circulating'))} of Explorer circulating supply) | [data/census.json](data/census.json) |\n"
+        f"| Default lock total enumerated (full count, no sampling) | {fmt_ckb(tot['capacity_ckb'])} CKB across {fmt_int(tot['cells'])} cells and {fmt_int(tot['locks'])} locks | [data/level1.json](data/level1.json) |\n"
+        f"| **Default lock CKB under locks that have spent (Level-1)** | **{fmt_ckb(tot['exposed_capacity_ckb'])} CKB ({fmt_pct(tot['exposed_share'])})** across {fmt_int(tot['exposed_locks'])} locks ({fmt_pct(tot['exposed_lock_share'])} of locks) | [data/level1.json](data/level1.json) |\n"
+        f"| Default lock undetermined locks | {fmt_int(tot['undetermined_locks'])} {'lock' if tot['undetermined_locks'] == 1 else 'locks'} ({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB) | [data/level1.json](data/level1.json) |\n"
+        f"| Large cells (>= 1M CKB) exposed | {fmt_ckb(sa['exposed_capacity_ckb'])} / {fmt_ckb(sa['capacity_ckb'])} CKB ({fmt_pct(sa['exposed_share'])}); {fmt_int(sa['exposed_locks'])}/{fmt_int(sa['locks'])} locks | [data/level1.json](data/level1.json) |\n"
+        f"| Small cells (< 1M CKB) exposed (full count) | {fmt_ckb(sb['exposed_capacity_ckb'])} / {fmt_ckb(sb['capacity_ckb'])} CKB ({fmt_pct(sb['exposed_share'])}); {fmt_int(sb['exposed_locks'])}/{fmt_int(sb['locks'])} locks | [data/level1.json](data/level1.json) |\n"
+        f"| Nervos DAO total CKB (all locks) | {fmt_ckb(census['dao_total_ckb'])} CKB ({fmt_int(census['dao_cells'])} cells) | [data/census.json](data/census.json) |\n"
+        f"| Nervos DAO deposit cross-check | {dao_xcheck_md} | [data/census.json](data/census.json) |\n"
+        f"| Default-lock Nervos DAO exposed (full count) | {fmt_ckb(dao['exposed_capacity_ckb'])} / {fmt_ckb(dao['capacity_ckb'])} CKB ({fmt_pct(dao['exposed_share'])}); {fmt_int(dao['exposed_locks'])}/{fmt_int(dao['locks'])} locks | [data/level1.json](data/level1.json) |\n"
+        f"| SPHINCS+ lock adoption | {fmt_ckb(census['sphincs_plus_total_ckb'])} CKB ({fmt_pct(census.get('sphincs_plus_share_of_circulating'))} of supply), {fmt_int(census.get('sphincs_plus_cells'))} cells, {fmt_int(census.get('sphincs_plus_distinct_locks'))} distinct locks; {fmt_pct(census.get('sphincs_plus_share_in_dao'))} in Nervos DAO | [data/census.json](data/census.json) |\n\n"
         f"### Census Reconciliation\n\n{recon_md}\n\n"
         f"### Comparison with the 17 Dec 2026 Sample-Based Preview\n\n{prev_md}\n\n"
         "### Default-Lock Exposure by Lock Balance Tier (Full Count)\n\n"
@@ -432,7 +488,7 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         + nl.join(dao_md_lines) + "\n\n"
         f"For default-lock Nervos DAO cells specifically: deposited phase is {fmt_pct(dao.get('deposit_exposed_share'))} exposed ({fmt_ckb(dao.get('deposit_exposed_capacity_ckb'))} / {fmt_ckb(dao.get('deposit_capacity_ckb'))} CKB), and withdrawing phase is {fmt_pct(dao.get('withdrawing_exposed_share'))} exposed ({fmt_ckb(dao.get('withdrawing_exposed_capacity_ckb'))} / {fmt_ckb(dao.get('withdrawing_capacity_ckb'))} CKB).\n\n---\n\n"
         "## 2. Classification Validation\n\n"
-        f"Independent checks against raw transactions (sighash-all secp256k1 public-key recovery for *exposed*) and the CKB Explorer API (separate database for *not exposed*), seeded with {BT}seed={validation['seed']}{BT} ({BT}data/validation.json{BT}, blocks {validation['tip_at_start']['number']:,}–{validation['tip_at_end']['number']:,}):\n\n"
+        f"Independent checks against raw transactions (sighash-all secp256k1 public-key recovery for *exposed*) and the CKB Explorer API (separate database for *not exposed*), seeded with {BT}seed={validation['seed']}{BT} ([data/validation.json](data/validation.json), blocks {validation['tip_at_start']['number']:,}–{validation['tip_at_end']['number']:,}):\n\n"
         + ("| Class | Label & Check | Passed / Conclusive | Failed | Original inconclusive / skipped | Resolved with another transaction | Supplemental checks | Final inconclusive / skipped | 95% Misclassification Interval |\n|---|---|---:|---:|---:|---:|---:|---:|---|\n" if validation.get("follow_up") else
          "| Class | Label & Check | Passed / Conclusive | Failed | Inconclusive / Skipped | 95% Misclassification Interval |\n|---|---|---:|---:|---:|---|\n")
         + nl.join(val_rows_md) + "\n\n"
@@ -451,7 +507,7 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         f"- **In scope:** {BT}secp256k1_blake160{BT} default lock ({BT}hash_type = type{BT}), Nervos DAO cells by lock and phase, and SPHINCS+ adoption metrics.\n"
         "- **Out of scope (deferred):** other lock classes, key-level (Level-2) witness scans, issuer/upgrade authorities, RGB++, live dashboards, Rust CLI, and wallet/migration tools.\n"
         f"- **Privacy:** only aggregates are published. Per-lock working files stay in local gitignored {BT}cache/{BT}.\n"
-        f"- **Reproduction:** see {BT}REPRODUCTION.md{BT} and {BT}METHODOLOGY.md{BT}. Every figure above links directly to the JSON/CSV snapshot files in {BT}data/{BT}.\n"
+        f"- **Reproduction:** see [REPRODUCTION.md](REPRODUCTION.md) and [METHODOLOGY.md](METHODOLOGY.md). Every figure above links directly to the JSON/CSV snapshot files in `data/`.\n"
     )
     with open(os.path.join(out_root, "REPORT.md"), "w", encoding="utf-8") as f:
         f.write(report_md)
@@ -464,30 +520,42 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(docs_data_dir, fn))
 
-    tier_svg = svg_horizontal_bars(
+    ov = validation.get("overall", {})
+    tot_exp_pass = ov.get("exposed", {}).get("passed", 0)
+    tot_exp_conc = ov.get("exposed", {}).get("conclusive_n", 0)
+    tot_nexp_pass = ov.get("not_exposed", {}).get("passed", 0)
+    tot_nexp_conc = ov.get("not_exposed", {}).get("conclusive_n", 0)
+    tot_passed = tot_exp_pass + tot_nexp_pass
+    tot_conc = tot_exp_conc + tot_nexp_conc
+    tot_failed = ov.get("exposed", {}).get("failed", 0) + ov.get("not_exposed", {}).get("failed", 0)
+    tot_inc = ov.get("exposed", {}).get("inconclusive_or_skipped", 0) + ov.get("not_exposed", {}).get("inconclusive_or_skipped", 0)
+
+    tier_chart = html_horizontal_bars(
         [
             {
                 "label": r["lock_balance_tier_ckb"] + " CKB",
                 "share": float(r["exposed_share"]),
                 "detail": f"{fmt_pct(float(r['exposed_share']), 1)} ({fmt_int(r['locks'])} locks)",
-                "color": "#0f766e",
+                "tone": "teal",
             }
             for r in tier_rows
         ],
-        "Default-Lock Exposure Share by Lock Balance Tier (Full Count)",
+        "Default-Lock Exposure Share by Lock Balance Tier",
+        "chart-tiers",
     )
     dao_total_val = sum(float(r["capacity_ckb"]) for r in dao_rows) or 1.0
-    dao_svg = svg_horizontal_bars(
+    dao_chart = html_horizontal_bars(
         [
             {
                 "label": r["lock"],
                 "share": float(r["capacity_ckb"]) / dao_total_val,
-                "detail": f"{fmt_ckb(float(r['capacity_ckb']))} CKB ({fmt_pct(float(r['capacity_ckb']) / dao_total_val, 1)})",
-                "color": "#0369a1" if r["lock"] != "sphincs_plus" else "#16a34a",
+                "detail": f"{fmt_ckb(float(r['capacity_ckb']))} CKB ({fmt_share_precise(float(r['capacity_ckb']) / dao_total_val)})",
+                "tone": "green" if r["lock"] == "sphincs_plus" else "blue",
             }
             for r in dao_rows[:8]
         ],
         "Nervos DAO Capacity by Lock Family",
+        "chart-dao",
     )
     tier_html_rows = "\n".join(
         f"<tr><td>{html.escape(r['lock_balance_tier_ckb'])}</td>"
@@ -521,85 +589,226 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
         return f"<p>{html.escape(strip_md(p))}</p>"
 
     prev_html = "".join(_md_para_html(p) for p in prev_md.split("\n\n") if p.strip())
+    repo_url = "https://github.com/chukwuma619/ckb-qei"
+    secp_supply_note = (
+        f" &middot; {fmt_pct(census.get('secp_share_of_circulating'))} of supply"
+        if census.get("secp_share_of_circulating") is not None
+        else ""
+    )
+    top20_note = ""
+    if tot.get("top20_locks_share") is not None:
+        top20_exp_part = (
+            f" ({fmt_int(tot['top20_exposed'])}/20 exposed)"
+            if tot.get("top20_exposed") is not None
+            else ""
+        )
+        top20_note = f" Top 20 locks hold {fmt_pct(tot['top20_locks_share'])} of default-lock CKB{top20_exp_part}."
+    undet_note = (
+        f" Undetermined: {fmt_int(tot['undetermined_locks'])} "
+        f"{'lock' if tot['undetermined_locks'] == 1 else 'locks'} "
+        f"({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB)."
+    )
+    dao_phase_note = ""
+    if dao.get("deposit_capacity_ckb") is not None and dao.get("withdrawing_capacity_ckb") is not None:
+        dao_phase_note = (
+            f'<p class="note">Default-lock Nervos DAO phase split: deposited phase is '
+            f'<strong>{fmt_pct(dao.get("deposit_exposed_share"))}</strong> exposed '
+            f'({fmt_ckb(dao.get("deposit_exposed_capacity_ckb"))} / {fmt_ckb(dao.get("deposit_capacity_ckb"))} CKB); '
+            f'withdrawing phase is <strong>{fmt_pct(dao.get("withdrawing_exposed_share"))}</strong> exposed '
+            f'({fmt_ckb(dao.get("withdrawing_exposed_capacity_ckb"))} / {fmt_ckb(dao.get("withdrawing_capacity_ckb"))} CKB).</p>'
+        )
+    meta_desc = (
+        f"Reproducible CKB mainnet snapshot (blocks {h_start:,}–{h_end:,}): "
+        f"{fmt_pct(tot['exposed_share'])} of default-lock CKB sits under locks that have spent on-chain; "
+        f"SPHINCS+ holds {fmt_compact_ckb(census['sphincs_plus_total_ckb'])} CKB."
+    )
+    val_fail_word = "failure" if tot_failed == 1 else "failures"
+    val_extra_headers = (
+        '<th class="num">Original inconclusive</th><th class="num">Resolved with another tx</th>'
+        '<th class="num">Supplemental</th><th class="num">Final inconclusive</th>'
+        if validation.get("follow_up")
+        else '<th class="num">Inconclusive</th>'
+    )
+    val_notes_html = "".join(f'<p class="note">{html.escape(n)}</p>' for n in validation_followup_notes(validation))
     index_html = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="{html.escape(meta_desc)}" />
+  <meta property="og:title" content="CKB Quantum Exposure Index" />
+  <meta property="og:description" content="{html.escape(meta_desc)}" />
+  <meta property="og:type" content="website" />
   <title>CKB Quantum Exposure Index — Snapshot</title>
   <style>
-    :root {{ color-scheme: light; --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --accent: #0f766e; }}
+    :root {{
+      --bg-light: #f8fafc; --bg-dark: #0b1120;
+      --card-light: #ffffff; --card-dark: #111827;
+      --ink-light: #0f172a; --ink-dark: #e5e7eb;
+      --muted-light: #475569; --muted-dark: #9ca3af;
+      --line-light: #e2e8f0; --line-dark: #1f2937;
+      --soft-light: #f1f5f9; --soft-dark: #172033;
+      --accent-light: #0f766e; --accent-dark: #2dd4bf;
+      --blue-light: #0369a1; --blue-dark: #38bdf8;
+      --green-light: #16a34a; --green-dark: #4ade80;
+      --warn-bg-light: #fef3c7; --warn-bg-dark: #451a03;
+      --warn-line-light: #f59e0b; --warn-line-dark: #b45309;
+      --warn-ink-light: #78350f; --warn-ink-dark: #fde68a;
+
+      --bg: var(--bg-light); --card: var(--card-light); --ink: var(--ink-light);
+      --muted: var(--muted-light); --line: var(--line-light); --soft: var(--soft-light);
+      --accent: var(--accent-light); --blue: var(--blue-light); --green: var(--green-light);
+      --warn-bg: var(--warn-bg-light); --warn-line: var(--warn-line-light); --warn-ink: var(--warn-ink-light);
+      color-scheme: light dark;
+    }}
+    @media (prefers-color-scheme: dark) {{
+      :root {{
+        --bg: var(--bg-dark); --card: var(--card-dark); --ink: var(--ink-dark);
+        --muted: var(--muted-dark); --line: var(--line-dark); --soft: var(--soft-dark);
+        --accent: var(--accent-dark); --blue: var(--blue-dark); --green: var(--green-dark);
+        --warn-bg: var(--warn-bg-dark); --warn-line: var(--warn-line-dark); --warn-ink: var(--warn-ink-dark);
+      }}
+    }}
+    @supports (color: light-dark(white, black)) {{
+      :root {{
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --card: light-dark(var(--card-light), var(--card-dark));
+        --ink: light-dark(var(--ink-light), var(--ink-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --line: light-dark(var(--line-light), var(--line-dark));
+        --soft: light-dark(var(--soft-light), var(--soft-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --blue: light-dark(var(--blue-light), var(--blue-dark));
+        --green: light-dark(var(--green-light), var(--green-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --warn-line: light-dark(var(--warn-line-light), var(--warn-line-dark));
+        --warn-ink: light-dark(var(--warn-ink-light), var(--warn-ink-dark));
+      }}
+    }}
     * {{ box-sizing: border-box; }}
     body {{ margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }}
-    main {{ max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }}
-    h1 {{ font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }}
-    h2 {{ font-size: 1.25rem; margin: 36px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }}
-    h3 {{ font-size: 1.02rem; margin: 22px 0 8px; }}
-    p.lead {{ color: var(--muted); margin: 0 0 18px; }}
-    .banner {{ padding: 12px 16px; border-radius: 8px; margin: 16px 0; border: 1px solid var(--line); background: #f1f5f9; }}
-    .banner.warn {{ background: #fef3c7; border-color: #f59e0b; color: #78350f; }}
-    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 20px 0; }}
-    .card {{ background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }}
-    .card .k {{ font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }}
-    .card .v {{ font-size: 1.55rem; font-weight: 700; margin: 4px 0; color: var(--ink); }}
-    .card .s {{ font-size: 0.85rem; color: var(--muted); }}
-    .panel {{ background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 16px 0; overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
-    th, td {{ padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }}
-    th {{ font-weight: 600; color: var(--muted); background: #f8fafc; }}
-    td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-    code {{ background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }}
+    .wrap {{ max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }}
+    header.site-head {{ border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 20px; }}
+    h1 {{ font-size: clamp(1.55rem, 3vw, 2rem); margin: 0 0 6px; letter-spacing: -0.02em; line-height: 1.2; }}
+    h2 {{ font-size: 1.22rem; margin: 36px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; scroll-margin-top: 16px; }}
+    h3 {{ font-size: 1rem; margin: 0 0 12px; color: var(--ink); }}
+    p.lead {{ color: var(--muted); margin: 0 0 14px; font-size: 0.94rem; }}
+    nav.site-nav ul {{ list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; font-size: 0.88rem; }}
+    nav.site-nav a {{ text-decoration: none; font-weight: 500; }}
+    nav.site-nav a:hover {{ text-decoration: underline; }}
+    .banner {{ padding: 12px 16px; border-radius: 10px; margin: 16px 0; border: 1px solid var(--line); background: var(--soft); font-size: 0.93rem; }}
+    .banner.warn {{ background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }}
+    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 14px; margin: 20px 0; }}
+    .card {{ background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }}
+    .card .k {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }}
+    .card .v {{ font-size: 1.5rem; font-weight: 700; color: var(--ink); line-height: 1.2; font-variant-numeric: tabular-nums; }}
+    .card .s {{ font-size: 0.84rem; color: var(--muted); line-height: 1.45; }}
+    .panel {{ background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 16px 0; }}
+    .panel p:first-child {{ margin-top: 0; }}
+    .panel p:last-child {{ margin-bottom: 0; }}
+    .note {{ font-size: 0.88rem; color: var(--muted); margin: 12px 0 0; }}
+    .chart h3 {{ margin-bottom: 14px; }}
+    .bar-list {{ display: flex; flex-direction: column; gap: 10px; }}
+    .bar-row {{ display: grid; grid-template-columns: minmax(150px, 190px) minmax(80px, 1fr) minmax(150px, 210px); align-items: center; gap: 12px; font-size: 0.88rem; }}
+    .bar-label {{ text-align: right; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; overflow-wrap: anywhere; }}
+    .bar-track {{ height: 18px; background: var(--soft); border-radius: 5px; overflow: hidden; display: block; }}
+    .bar-fill {{ display: block; height: 100%; width: var(--pct, 0%); border-radius: 5px; }}
+    .bar-nonzero {{ min-width: 3px; }}
+    .bar-teal {{ background: var(--accent); }}
+    .bar-blue {{ background: var(--blue); }}
+    .bar-green {{ background: var(--green); }}
+    .bar-value {{ color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }}
+    @media (max-width: 640px) {{
+      .bar-row {{ grid-template-columns: 1fr auto; gap: 4px 10px; }}
+      .bar-label {{ text-align: left; }}
+      .bar-track {{ grid-column: 1 / -1; height: 14px; }}
+      .bar-value {{ text-align: right; font-size: 0.83rem; }}
+    }}
+    .table-wrap {{ overflow-x: auto; max-inline-size: 100%; border-radius: 8px; }}
+    table {{ width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }}
+    thead th {{ position: sticky; inset-block-start: 0; z-index: 1; background: var(--soft); color: var(--muted); font-weight: 600; }}
+    th, td {{ padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; }}
+    tbody tr:last-child td {{ border-bottom: 0; }}
+    td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+    code {{ background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 0.87em; }}
     a {{ color: var(--accent); }}
-    footer {{ margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); }}
+    .file-list {{ margin: 0; padding-left: 18px; display: grid; gap: 6px; }}
+    footer {{ margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.84rem; color: var(--muted); }}
   </style>
 </head>
 <body>
-<main>
-  <h1>CKB Quantum Exposure Index</h1>
-  <p class="lead">One-off static snapshot of CKB mainnet blocks <strong>{h_start:,}–{h_end:,}</strong> (generated <code>{html.escape(generated_utc)}</code>, public RPC <code>{html.escape(census["rpc"])}</code>). Aggregates only; no address lists.</p>
-  {banner_html}
-  <div class="banner"><strong>Definition of "exposed":</strong> the lock's secp256k1 public key has been published on-chain because at least one committed transaction consumed a cell under that exact lock. It does <strong>not</strong> mean stolen, at risk today, or breakable with any computer that exists now. Level-1 is a lower bound.</div>
-  <div class="grid">
-    <div class="card"><div class="k">Default-Lock Exposed (Full Count)</div><div class="v">{fmt_pct(tot["exposed_share"])}</div><div class="s">{fmt_b(tot["exposed_capacity_ckb"])} of {fmt_b(tot["capacity_ckb"])} CKB<br/>{fmt_int(tot["exposed_locks"])} of {fmt_int(tot["locks"])} locks</div></div>
-    <div class="card"><div class="k">Nervos DAO (Default Lock)</div><div class="v">{fmt_pct(dao["exposed_share"])}</div><div class="s">{fmt_b(dao["exposed_capacity_ckb"])} of {fmt_b(dao["capacity_ckb"])} CKB<br/>{fmt_int(dao["exposed_locks"])} of {fmt_int(dao["locks"])} locks</div></div>
-    <div class="card"><div class="k">SPHINCS+ Adoption</div><div class="v">{fmt_ckb(census["sphincs_plus_total_ckb"])} CKB</div><div class="s">{fmt_pct(census.get("sphincs_plus_share_of_circulating"))} of supply &middot; {fmt_int(census.get("sphincs_plus_cells"))} cells &middot; {fmt_int(census.get("sphincs_plus_distinct_locks"))} locks<br/>{fmt_pct(census.get("sphincs_plus_share_in_dao"))} in Nervos DAO</div></div>
-    <div class="card"><div class="k">Validation Checks</div><div class="v">{fmt_int(total_checks_display)} checks</div><div class="s">3 classes &times; 2 labels (seed {validation["seed"]})<br/>Undetermined locks: {fmt_int(tot["undetermined_locks"])}</div></div>
-  </div>
-  <h2>1. Observed On-Chain Measurements</h2>
-  <div class="panel">{tier_svg}</div>
-  <div class="panel">
-    <h3>Default-Lock Exposure by Balance Tier (Full Count, No Sampling)</h3>
-    <table><thead><tr><th>Lock Balance Tier (CKB)</th><th class="num">Locks</th><th class="num">Exposed Locks</th><th class="num">Undetermined</th><th class="num">Total CKB</th><th class="num">Exposed CKB</th><th class="num">Exposed Share</th></tr></thead><tbody>{tier_html_rows}</tbody></table>
-    <p style="font-size:0.86rem;color:#475569;margin-top:10px;">Large cells (&ge; 1M CKB): {fmt_pct(sa["exposed_share"])} exposed ({fmt_ckb(sa["exposed_capacity_ckb"])} / {fmt_ckb(sa["capacity_ckb"])} CKB; {fmt_int(sa["exposed_locks"])}/{fmt_int(sa["locks"])} locks). Small cells (&lt; 1M CKB): {fmt_pct(sb["exposed_share"])} exposed ({fmt_ckb(sb["exposed_capacity_ckb"])} / {fmt_ckb(sb["capacity_ckb"])} CKB; {fmt_int(sb["exposed_locks"])}/{fmt_int(sb["locks"])} locks).</p>
-  </div>
-  <div class="panel"><h3>Comparison with 17 Dec 2026 Preview &amp; Census Reconciliation</h3>{prev_html}<p>{html.escape(strip_md(recon_md))}</p><p><strong>DAO deposit cross-check:</strong> {html.escape(strip_md(dao_xcheck_md))}</p></div>
-  <h2>2. Nervos DAO by Lock Family and Phase</h2>
-  <div class="panel">{dao_svg}</div>
-  <div class="panel"><table><thead><tr><th>Lock Family</th><th class="num">Cells</th><th class="num">Distinct Locks</th><th class="num">Total CKB</th><th class="num">Deposited CKB</th><th class="num">Withdrawing CKB</th></tr></thead><tbody>{dao_html_rows}</tbody></table></div>
-  <h2>3. Classification Validation</h2>
-  <div class="panel"><table><thead><tr><th>Class</th><th>Label &amp; Check</th><th class="num">Passed / Conclusive</th><th class="num">Failed</th>{"" if validation.get("follow_up") else '<th class="num">Inconclusive</th>'}{"" if not validation.get("follow_up") else '<th class="num">Original inconclusive</th><th class="num">Resolved with another tx</th><th class="num">Supplemental</th><th class="num">Final inconclusive</th>'}<th>95% Error Interval</th></tr></thead><tbody>{"".join(val_rows_html)}</tbody></table><p style="font-size:0.88rem;color:#475569;margin-top:10px;"><strong>Explorer vs RPC tx counts:</strong> {html.escape(tx_cmp_str)}<br/><strong>Cross-run consistency:</strong> {html.escape(cross_run_md)}</p>""" + "".join(f"<p style='font-size:0.88rem;color:#475569;margin-top:8px;'>{html.escape(n)}</p>" for n in validation_followup_notes(validation)) + """</div>
-  <h2>4. Conditional Quantum Interpretation</h2>
-  <div class="panel"><p>The figures above are observed facts about on-chain spend history and recoverable secp256k1 signatures. <strong>If</strong> a cryptographically relevant quantum computer capable of running Shor's algorithm against secp256k1 ever existed, public keys already published on-chain would be the ones it could target offline. This snapshot makes no timeline claim and does not mean any funds are at risk today.</p><p>Level-1 is strictly a lower bound: keys revealed through other locks on CKB, on other chains, or off-chain (such as xpubs, co-signers, or channel opens) are not counted here.</p></div>
-  <h2>5. Snapshot Files</h2>
-  <div class="panel"><ul><li><a href="./data/report.json">data/report.json</a> &mdash; combined aggregate report JSON</li><li><a href="./data/census.json">data/census.json</a> &mdash; capacity census, SPHINCS+ metrics, and Explorer DAO cross-check</li><li><a href="./data/level1.json">data/level1.json</a> &mdash; full Level-1 exposure counts and preview comparison</li><li><a href="./data/validation.json">data/validation.json</a> &mdash; per-class validation counts and 95% error intervals</li><li><a href="./data/balance_tiers.csv">data/balance_tiers.csv</a> &mdash; exposure by lock balance tier</li><li><a href="./data/stratum_a_bands.csv">data/stratum_a_bands.csv</a> &mdash; large-cell (&ge; 1M CKB) locks by balance band</li><li><a href="./data/dao_by_lock.csv">data/dao_by_lock.csv</a> &mdash; Nervos DAO breakdown by lock family and phase</li></ul></div>
-  <footer>CKB Quantum Exposure Index &middot; Static one-off snapshot built directly from repository JSON/CSV files. No server, no tracking, no address lists.</footer>
-</main>
+<div class="wrap">
+  <header class="site-head">
+    <h1>CKB Quantum Exposure Index</h1>
+    <p class="lead">Static snapshot of CKB mainnet blocks <strong>{h_start:,}–{h_end:,}</strong> &middot; Generated <code>{html.escape(generated_utc)}</code> &middot; Public RPC <code>{html.escape(census["rpc"])}</code></p>
+    <nav class="site-nav" aria-label="Page navigation">
+      <ul>
+        <li><a href="#measurements">Measurements</a></li>
+        <li><a href="#dao">Nervos DAO</a></li>
+        <li><a href="#validation">Validation</a></li>
+        <li><a href="#interpretation">Interpretation</a></li>
+        <li><a href="#files">Data files</a></li>
+        <li><a href="{repo_url}">GitHub</a></li>
+        <li><a href="{repo_url}/blob/main/METHODOLOGY.md">Methodology</a></li>
+        <li><a href="{repo_url}/blob/main/REPRODUCTION.md">Reproduction</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main>
+    {banner_html}
+    <div class="banner"><strong>What &ldquo;exposed&rdquo; means:</strong> the lock's secp256k1 public key has been published on-chain because at least one committed transaction consumed a cell under that exact lock. It does <strong>not</strong> mean stolen, at risk today, or breakable with any computer that exists now. Level-1 is a lower bound.</div>
+    <div class="grid">
+      <div class="card"><div class="k">Default-Lock Exposed</div><div class="v">{fmt_pct(tot["exposed_share"])}</div><div class="s">{fmt_b(tot["exposed_capacity_ckb"])} of {fmt_b(tot["capacity_ckb"])} CKB<br/>{fmt_int(tot["exposed_locks"])} of {fmt_int(tot["locks"])} locks{secp_supply_note}</div></div>
+      <div class="card"><div class="k">Nervos DAO &middot; Default Lock</div><div class="v">{fmt_pct(dao["exposed_share"])}</div><div class="s">{fmt_b(dao["exposed_capacity_ckb"])} of {fmt_b(dao["capacity_ckb"])} CKB<br/>{fmt_int(dao["exposed_locks"])} of {fmt_int(dao["locks"])} locks</div></div>
+      <div class="card"><div class="k">SPHINCS+ Adoption</div><div class="v">{fmt_compact_ckb(census["sphincs_plus_total_ckb"])} CKB</div><div class="s">{fmt_pct(census.get("sphincs_plus_share_of_circulating"))} of supply &middot; {fmt_int(census.get("sphincs_plus_cells"))} cells &middot; {fmt_int(census.get("sphincs_plus_distinct_locks"))} locks<br/>{fmt_pct(census.get("sphincs_plus_share_in_dao"))} in Nervos DAO</div></div>
+      <div class="card"><div class="k">Validation</div><div class="v">{fmt_int(tot_passed)}/{fmt_int(tot_conc)}</div><div class="s">{fmt_int(total_checks_display)} checks &middot; {fmt_int(tot_failed)} {val_fail_word} &middot; {fmt_int(tot_inc)} inconclusive<br/>3 classes &times; 2 labels (seed {validation["seed"]})</div></div>
+    </div>
+    <h2 id="measurements">1. Observed On-Chain Measurements</h2>
+    <div class="panel">{tier_chart}</div>
+    <div class="panel">
+      <h3 id="tier-table-title">Default-Lock Exposure by Balance Tier (Full Count, No Sampling)</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="tier-table-title">
+        <table><thead><tr><th>Lock Balance Tier (CKB)</th><th class="num">Locks</th><th class="num">Exposed Locks</th><th class="num">Undetermined</th><th class="num">Total CKB</th><th class="num">Exposed CKB</th><th class="num">Exposed Share</th></tr></thead><tbody>{tier_html_rows}</tbody></table>
+      </div>
+      <p class="note">Large cells (&ge; 1M CKB): {fmt_pct(sa["exposed_share"])} exposed ({fmt_ckb(sa["exposed_capacity_ckb"])} / {fmt_ckb(sa["capacity_ckb"])} CKB; {fmt_int(sa["exposed_locks"])}/{fmt_int(sa["locks"])} locks). Small cells (&lt; 1M CKB): {fmt_pct(sb["exposed_share"])} exposed ({fmt_ckb(sb["exposed_capacity_ckb"])} / {fmt_ckb(sb["capacity_ckb"])} CKB; {fmt_int(sb["exposed_locks"])}/{fmt_int(sb["locks"])} locks).{top20_note}{undet_note}</p>
+    </div>
+    <div class="panel"><h3>Comparison with 17 Dec 2026 Preview &amp; Census Reconciliation</h3>{prev_html}<p>{html.escape(strip_md(recon_md))}</p><p><strong>DAO deposit cross-check:</strong> {html.escape(strip_md(dao_xcheck_md))}</p></div>
+    <h2 id="dao">2. Nervos DAO by Lock Family and Phase</h2>
+    <div class="panel">{dao_chart}</div>
+    <div class="panel">
+      <h3 id="dao-table-title">Nervos DAO Breakdown</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="dao-table-title">
+        <table><thead><tr><th>Lock Family</th><th class="num">Cells</th><th class="num">Distinct Locks</th><th class="num">Total CKB</th><th class="num">Deposited CKB</th><th class="num">Withdrawing CKB</th></tr></thead><tbody>{dao_html_rows}</tbody></table>
+      </div>
+      {dao_phase_note}
+    </div>
+    <h2 id="validation">3. Classification Validation</h2>
+    <div class="panel">
+      <h3 id="val-table-title">Per-Class Validation Results</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="val-table-title">
+        <table><thead><tr><th>Class</th><th>Label &amp; Check</th><th class="num">Passed / Conclusive</th><th class="num">Failed</th>{val_extra_headers}<th>95% Error Interval</th></tr></thead><tbody>{"".join(val_rows_html)}</tbody></table>
+      </div>
+      <p class="note"><strong>Explorer vs RPC tx counts:</strong> {html.escape(tx_cmp_str)}.<br/><strong>Cross-run consistency:</strong> {html.escape(cross_run_md)}</p>
+      {val_notes_html}
+    </div>
+    <h2 id="interpretation">4. Conditional Quantum Interpretation</h2>
+    <div class="panel"><p>The figures above are observed facts about on-chain spend history and recoverable secp256k1 signatures. <strong>If</strong> a cryptographically relevant quantum computer capable of running Shor's algorithm against secp256k1 ever existed, public keys already published on-chain would be the ones it could target offline. This snapshot makes no timeline claim and does not mean any funds are at risk today.</p><p>Level-1 is strictly a lower bound: keys revealed through other locks on CKB, on other chains, or off-chain (such as xpubs, co-signers, or channel opens) are not counted here.</p></div>
+    <h2 id="files">5. Snapshot Files</h2>
+    <div class="panel"><ul class="file-list"><li><a href="./data/report.json">data/report.json</a> &mdash; combined aggregate report JSON</li><li><a href="./data/census.json">data/census.json</a> &mdash; capacity census, SPHINCS+ metrics, and Explorer DAO cross-check</li><li><a href="./data/level1.json">data/level1.json</a> &mdash; full Level-1 exposure counts and preview comparison</li><li><a href="./data/validation.json">data/validation.json</a> &mdash; per-class validation counts and 95% error intervals</li><li><a href="./data/balance_tiers.csv">data/balance_tiers.csv</a> &mdash; exposure by lock balance tier</li><li><a href="./data/stratum_a_bands.csv">data/stratum_a_bands.csv</a> &mdash; large-cell (&ge; 1M CKB) locks by balance band</li><li><a href="./data/dao_by_lock.csv">data/dao_by_lock.csv</a> &mdash; Nervos DAO breakdown by lock family and phase</li></ul></div>
+  </main>
+  <footer>CKB Quantum Exposure Index &middot; Aggregates only; no tracking, no server, no address lists.</footer>
+</div>
 </body>
 </html>
 """
     with open(os.path.join(docs_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(index_html)
 
-    ov = validation.get("overall", {})
     fu = validation.get("follow_up")
     target = validation.get("target_n_per_class_and_label", 100)
     planned = validation.get("total_checks_planned", 0)
     tx_total = sum(tx_cmp.values()) if tx_cmp else 0
-    tot_exp_pass = ov.get("exposed", {}).get("passed", 0)
-    tot_exp_conc = ov.get("exposed", {}).get("conclusive_n", 0)
-    tot_nexp_pass = ov.get("not_exposed", {}).get("passed", 0)
-    tot_nexp_conc = ov.get("not_exposed", {}).get("conclusive_n", 0)
-    tot_failed = ov.get("exposed", {}).get("failed", 0) + ov.get("not_exposed", {}).get("failed", 0)
     if fu:
         orig_by_cls = validation.get("original_sample", {}).get("by_class", {})
         nc_counts = _tally_original_non_conclusive(orig_by_cls)

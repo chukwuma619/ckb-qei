@@ -16,8 +16,10 @@ Verify that the published aggregate CSVs and JSONs are internally consistent:
 python3 scripts/check_from_csv.py
 ```
 
-This checks both the preserved 17 Dec 2026 preview bootstrap (`data/preview_20261217/`) and, once a full
-count is present, verifies that `data/balance_tiers.csv` sums exactly to `data/level1.json`.
+This checks the preserved 17 Dec 2026 preview bootstrap (`data/preview_20261217/`), confirms that
+`data/balance_tiers.csv`, `data/stratum_a_bands.csv`, and `data/dao_by_lock.csv` sum exactly to `data/level1.json`
+and `data/census.json`, checks `data/validation.json` per-class arithmetic, and verifies `data/report.json`
+consistency and numeric types.
 
 ## 2. Check a single lock you control locally
 
@@ -44,17 +46,17 @@ What `./reproduce.sh` runs, in order:
 2. `scripts/level1.py` (~1.5–3 hours at 4 polite workers): full enumeration of exact `0x` plus all 256 1-byte
    prefixes (`0x00`..`0xff`), checks every unique default lock once with `lock_has_spent`, and writes
    `data/level1.json`, `data/balance_tiers.csv`, and `data/stratum_a_bands.csv`.
-3. `scripts/validate.py` (~20–40 min): draws 100 exposed + 100 not-exposed locks in each of 3 classes
+3. `scripts/validate.py` (~15–30 min): draws 100 exposed + 100 not-exposed locks in each of 3 classes
    (`large_cells`, `small_cells`, `dao` = 600 checks, seed `20261217`), verifies exposed locks via raw-tx
-   signature recovery, verifies not-exposed locks via CKB Explorer, compares Explorer vs RPC tx counts,
-   runs cross-run monotonicity if an earlier run exists, and writes `data/validation.json`.
-4. `scripts/supplement_validation.py` (seconds if every group already has 100 conclusive checks): if any of the six
-   groups has fewer than 100 conclusive checks, applies any recorded resolutions of skipped checks from another
-   spending transaction of the same lock, then draws deterministic supplemental locks from the same group with the
-   same seed until the group reaches 100 conclusive checks. The original `data/validation.json` is kept in
-   `cache/runs/<run_id>/validation_public_original.json`, and the rewritten `data/validation.json` keeps the
-   original counts under `original_sample`. Resolutions of skipped checks are specific to a run and are recorded
-   privately in `cache/runs/<run_id>/validation_resolution_private.json`.
+   signature recovery (trying alternative spending txs if a tx has > 300 inputs), verifies not-exposed locks
+   via CKB Explorer (resolving truncated input lists via `/api/v1/transactions/{hash}` with raw RPC fallback),
+   compares Explorer vs RPC tx counts (`group_by_transaction = true`), runs cross-run monotonicity if an earlier
+   completed run exists, and writes `data/validation.json`.
+4. `scripts/supplement_validation.py` (no-op when every group already has 100 conclusive checks): if any of the
+   six groups finishes below 100 conclusive checks, draws deterministic supplemental locks from the same group
+   with the same seed until the group reaches 100 conclusive checks. The original `data/validation.json` is kept
+   in `cache/runs/<run_id>/validation_public_original.json`, and the rewritten `data/validation.json` preserves
+   original counts under `original_sample`.
 5. `scripts/build_report.py` (< 1 sec): generates `data/report.json`, `REPORT.md`, `docs/index.html`,
    and `TALK_POST_DRAFT.md` directly from the aggregate files in `data/`.
 

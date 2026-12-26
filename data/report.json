@@ -184,7 +184,7 @@
     "exposed": "Public key has been published on-chain (the exact default lock has consumed at least one cell in a committed transaction). Lower bound; does not mean stolen, at risk today, or breakable with any computer that exists now.",
     "not_exposed": "No committed spend of this exact lock is visible on CKB. Does not prove the key was never shared elsewhere."
   },
-  "generated_utc": "2026-12-26T18:26:01+00:00",
+  "generated_utc": "2026-12-26T18:36:57+00:00",
   "level1_full_count": {
     "comparison_with_preview_20261217": {
       "delta_share_vs_preview_estimate": -0.02753964650361107,
