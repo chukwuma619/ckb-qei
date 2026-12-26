@@ -1,0 +1,74 @@
+{
+  "estimate": {
+    "assumption_free_bounds_share": [
+      0.6785779346840397,
+      0.7672960694853541
+    ],
+    "bootstrap": {
+      "draws": 5000,
+      "percentiles": [
+        2.5,
+        97.5
+      ],
+      "seed": 1,
+      "stratum_b_share_95": [
+        0.2909919170745502,
+        0.7320285338271733
+      ],
+      "total_share_95": [
+        0.7043941948091526,
+        0.7435221408265275
+      ],
+      "unit": "bucket"
+    },
+    "estimate_exposed_ckb": 34160674852.90648,
+    "estimate_exposed_share": 0.7268516330573738,
+    "stratum_b_sample_capacity_ckb": 61020128.20717485,
+    "stratum_b_sample_cells": 7575,
+    "stratum_b_sample_exposed_capacity_ckb": 33202538.24510846,
+    "stratum_b_sample_exposed_locks": 901,
+    "stratum_b_sample_exposed_share": 0.5441243606106427,
+    "stratum_b_sample_locks": 1648,
+    "stratum_b_total_ckb_by_subtraction": 4169587325.2097473
+  },
+  "nervos_dao_default_lock": {
+    "capacity_ckb": 8762800855.580622,
+    "exposed_capacity_ckb": 2229129976.875841,
+    "exposed_locks": 2160,
+    "exposed_share": 0.25438555703981464,
+    "locks": 16697,
+    "note": "Full count of default-lock locks holding Nervos DAO cells, no sampling. A deposit can be funded by someone else's inputs, so a lock can hold DAO cells without ever having spent; 'exposed' means the same lock has consumed some cell at some point.",
+    "undetermined_locks": 0
+  },
+  "rpc": "https://mainnet.ckb.dev/",
+  "run_utc": "2026-12-17T11:17:06+00:00",
+  "sample": {
+    "bucket_space": 65536,
+    "buckets": 1000,
+    "seed": 20261206,
+    "tip_after_sample": 21281344
+  },
+  "secp256k1_blake160_total_ckb_from_census": 46998140059.499626,
+  "stratum_a": {
+    "capacity_ckb": 42828552734.28988,
+    "cells": 2635,
+    "exposed_capacity_ckb": 31891900815.566486,
+    "exposed_locks": 344,
+    "exposed_share": 0.744641104578648,
+    "locks": 1283,
+    "non_20_byte_args_locks": 0,
+    "tip_after_enumeration": 21281334,
+    "top20_exposed": 16,
+    "top20_locks_share_of_stratum": 0.7285356788824039,
+    "undetermined_locks": 0
+  },
+  "threshold_ckb": 1000000,
+  "tip_at_end": {
+    "hash": "0x39462bb03a85d5ff7d33681ef0cf68d2b4bb9cac206b871e10d4c47e37f2dfce",
+    "number": 21281423
+  },
+  "tip_at_start": {
+    "hash": "0xf1ae41ee4a87dc033f0d9ca745e474cdd4c8e2aa6d0114ac3ba8fab0cd97a983",
+    "number": 21281331
+  }
+}

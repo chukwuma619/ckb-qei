@@ -1,0 +1,18 @@
+{
+  "exposed_sample": {
+    "pass": 100
+  },
+  "not_exposed_sample": {
+    "pass": 100
+  },
+  "population": {
+    "exposed_locks_checked_by_level1": 3248,
+    "not_exposed_locks": 15401
+  },
+  "run_utc": "2026-12-17T11:21:28+00:00",
+  "seed": 20261217,
+  "tip_at_end": {
+    "hash": "0x2ad05f5793d07029ada217697f31ff2b19ec182c280daf1222abcca4bc7ddc48",
+    "number": 21281455
+  }
+}

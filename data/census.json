@@ -1,0 +1,41 @@
+{
+  "circulating_supply_ckb_explorer": 50156633135.1284,
+  "cross_check_dao_deposit_diff_ckb": 0.0,
+  "cross_check_dao_deposit_diff_share": 0.0,
+  "cross_check_explorer_dao_total_deposit_ckb": 8523735492.426613,
+  "dao_cells": 22326,
+  "dao_deposit_ckb": 8523735492.426613,
+  "dao_heights": [
+    21360482,
+    21360483
+  ],
+  "dao_total_ckb": 9397617070.617552,
+  "dao_withdrawing_ckb": 873881578.1909382,
+  "rpc": "https://mainnet.ckb.dev/",
+  "run_utc": "2026-12-26T13:15:43+00:00",
+  "secp256k1_blake160_indexer_heights": [
+    21360480,
+    21360482
+  ],
+  "secp256k1_blake160_total_ckb": 47041050485.80084,
+  "secp_share_of_circulating": 0.9378829388142186,
+  "sphincs_plus_cells": 146,
+  "sphincs_plus_cells_tip": 21360482,
+  "sphincs_plus_dao_cells": 59,
+  "sphincs_plus_dao_ckb": 253789908.1356033,
+  "sphincs_plus_dao_distinct_locks": 10,
+  "sphincs_plus_distinct_locks": 51,
+  "sphincs_plus_indexer_height": 21360482,
+  "sphincs_plus_share_in_dao": 0.9280023019256726,
+  "sphincs_plus_share_of_circulating": 0.005452515629320331,
+  "sphincs_plus_total_ckb": 273479826.0833736,
+  "sphincs_plus_total_ckb_rpc_capacity": 273479826.0833736,
+  "tip_at_end": {
+    "hash": "0xf1eeff2a65149262f19e870af44e3996ac913f72ec20565bcc201497e63322cb",
+    "number": 21360483
+  },
+  "tip_at_start": {
+    "hash": "0x3c55549743b0543f4de6a17d81d8314cc734759569b514503898a8fd456ac633",
+    "number": 21360480
+  }
+}
