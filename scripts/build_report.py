@@ -41,11 +41,24 @@ def fmt_int(x):
     return f"{int(x):,}"
 
 
-def read_csv_rows(path):
+def read_csv_rows(path, int_cols=(), float_cols=()):
     if not os.path.exists(path):
         return []
     with open(path, encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    if not int_cols and not float_cols:
+        return rows
+    typed = []
+    for r in rows:
+        out = dict(r)
+        for k in int_cols:
+            if k in out and out[k] != "":
+                out[k] = int(out[k])
+        for k in float_cols:
+            if k in out and out[k] != "":
+                out[k] = float(out[k])
+        typed.append(out)
+    return typed
 
 
 def svg_horizontal_bars(items, title, width=680, bar_h=24, gap=10):
@@ -117,6 +130,43 @@ def strip_md(text):
     return text.replace("**", "").replace("`", "")
 
 
+def _tally_original_non_conclusive(orig_by_class):
+    """Tally actual non-conclusive outcome keys from validation.original_sample.by_class."""
+    import collections
+    counts = collections.Counter()
+    for cls in ("large_cells", "small_cells", "dao"):
+        for lab in ("exposed", "not_exposed"):
+            o = orig_by_class.get(cls, {}).get(lab, {})
+            for k, c in o.get("outcomes", {}).items():
+                if k == "pass" or k.startswith("fail_"):
+                    continue
+                counts[k] += c
+    return counts
+
+
+def _describe_non_conclusive_reasons(counts):
+    labels = {
+        "skipped_large_tx": "skipped because the spending transaction found had more than 300 inputs",
+        "inconclusive_truncated_inputs": "inconclusive because the Explorer showed only part of the input list of some transactions and the raw-transaction lookup gave up on transactions with more than 1,000 inputs",
+        "inconclusive_too_many_txs": "inconclusive because the Explorer transaction listing exceeded the page cap",
+        "inconclusive_no_txs_in_explorer": "inconclusive because the Explorer returned no transactions for the address",
+        "inconclusive_no_input_in_window": "inconclusive because no spending transaction appeared within the RPC scan window",
+    }
+    parts = []
+    for k, c in sorted(counts.items()):
+        if c <= 0:
+            continue
+        desc = labels.get(k)
+        if desc is None:
+            if k.startswith("error_"):
+                desc = f"errored ({k})"
+            else:
+                desc = k.replace("_", " ")
+        noun = "check was" if c == 1 else "checks were"
+        parts.append(f"{fmt_int(c)} {noun} {desc}")
+    return "; ".join(parts)
+
+
 def validation_followup_notes(validation):
     """Plain sentences describing resolutions, supplemental samples and the original inconclusive checks."""
     fu = validation.get("follow_up")
@@ -127,35 +177,30 @@ def validation_followup_notes(validation):
     notes = []
     orig = validation.get("original_sample", {}).get("by_class", {})
     short = []
-    n_orig_skipped = 0
-    n_orig_incon = 0
     for cls in ("large_cells", "small_cells", "dao"):
         for lab in ("exposed", "not_exposed"):
             o = orig.get(cls, {}).get(lab, {})
             if not o:
                 continue
-            for k, c in o.get("outcomes", {}).items():
-                if k.startswith("skipped_"):
-                    n_orig_skipped += c
-                elif k.startswith("inconclusive_") or k.startswith("error_"):
-                    n_orig_incon += c
             if o.get("conclusive_n", 0) < target:
                 short.append(f"{names[cls]}, {lab.replace('_', ' ')}: {o['conclusive_n']}")
+    nc_counts = _tally_original_non_conclusive(orig)
+    n_orig_nc = sum(nc_counts.values())
+    reasons_str = _describe_non_conclusive_reasons(nc_counts)
     notes.append(
-        f"The original seeded sample had {target} locks in each of the six groups. "
-        f"{n_orig_skipped + n_orig_incon} of those checks did not reach a result: {n_orig_skipped} exposed locks were skipped "
-        "because the first spending transaction found had more than 300 inputs, and "
-        f"{n_orig_incon} not-exposed locks were inconclusive because the Explorer showed only part of the input list of some "
-        "of their transactions and the raw-transaction lookup gave up on transactions with more than 1,000 inputs. "
-        + (f"That left {len(short)} groups short of {target} conclusive checks (" + "; ".join(short) + ")." if short else "")
+        f"The original seeded sample had up to {target} locks in each of the six groups. "
+        f"{fmt_int(n_orig_nc)} of those checks did not reach a result"
+        + (f": {reasons_str}. " if reasons_str else ". ")
+        + (f"That left {len(short)} {'group' if len(short) == 1 else 'groups'} short of {target} conclusive checks (" + "; ".join(short) + ")." if short else "")
     )
     resolved = fu.get("resolved_original_checks", [])
     if resolved:
         grp = ", ".join(sorted({names[r["group"].split("/")[0]] + " " + r["group"].split("/")[1].replace("_", " ") for r in resolved}))
         passed = sum(1 for r in resolved if r["resolved_outcome"] == "pass")
         notes.append(
-            f"The {len(resolved)} skipped exposed checks ({grp}) were then resolved with another spending transaction of the "
-            f"same lock that had fewer inputs. Signature recovery on those transactions passed for {passed} of {len(resolved)}."
+            f"The {len(resolved)} resolved original {'check' if len(resolved) == 1 else 'checks'} ({grp}) "
+            f"{'was' if len(resolved) == 1 else 'were'} checked via an alternative raw transaction of the same lock. "
+            f"That check passed for {passed} of {len(resolved)}."
         )
     supp = fu.get("supplemental_samples", {})
     if supp:
@@ -164,9 +209,10 @@ def validation_followup_notes(validation):
             c, l = g.split("/")
             oc = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in d["outcomes"].items())
             bits.append(f"{d['drawn']} for {names[c]} {l.replace('_', ' ')} ({oc})")
+        n_unresolved_orig = n_orig_nc - len(resolved)
         notes.append(
-            f"The {n_orig_incon} not-exposed checks that were inconclusive were left as inconclusive; they were not retried. "
-            f"To bring every group to at least {target} conclusive checks, supplemental locks were drawn: " + "; ".join(bits) + ". "
+            (f"The remaining {n_unresolved_orig} inconclusive {'check was' if n_unresolved_orig == 1 else 'checks were'} left as inconclusive. " if n_unresolved_orig > 0 else "")
+            + f"To bring every group to at least {target} conclusive checks, supplemental locks were drawn: " + "; ".join(bits) + ". "
             + fu.get("supplement_rule", "")
         )
         notes.append(
@@ -180,13 +226,28 @@ def validation_followup_notes(validation):
     return notes
 
 
-def build_all(data_dir, out_root, allow_non_final=False):
-    census = json.load(open(os.path.join(data_dir, "census.json"), encoding="utf-8"))
-    level1 = json.load(open(os.path.join(data_dir, "level1.json"), encoding="utf-8"))
-    validation = json.load(open(os.path.join(data_dir, "validation.json"), encoding="utf-8"))
-    dao_rows = read_csv_rows(os.path.join(data_dir, "dao_by_lock.csv"))
-    tier_rows = read_csv_rows(os.path.join(data_dir, "balance_tiers.csv"))
-    band_rows = read_csv_rows(os.path.join(data_dir, "stratum_a_bands.csv"))
+def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukwuma619.github.io/ckb-qei/"):
+    with open(os.path.join(data_dir, "census.json"), encoding="utf-8") as f:
+        census = json.load(f)
+    with open(os.path.join(data_dir, "level1.json"), encoding="utf-8") as f:
+        level1 = json.load(f)
+    with open(os.path.join(data_dir, "validation.json"), encoding="utf-8") as f:
+        validation = json.load(f)
+    dao_rows = read_csv_rows(
+        os.path.join(data_dir, "dao_by_lock.csv"),
+        int_cols=("cells", "distinct_locks"),
+        float_cols=("capacity_ckb", "deposit_ckb", "withdrawing_ckb"),
+    )
+    tier_rows = read_csv_rows(
+        os.path.join(data_dir, "balance_tiers.csv"),
+        int_cols=("cells", "locks", "exposed_locks", "not_exposed_locks", "undetermined_locks"),
+        float_cols=("capacity_ckb", "exposed_capacity_ckb", "undetermined_capacity_ckb", "exposed_share"),
+    )
+    band_rows = read_csv_rows(
+        os.path.join(data_dir, "stratum_a_bands.csv"),
+        int_cols=("locks", "exposed_locks", "undetermined_locks"),
+        float_cols=("capacity_ckb", "exposed_capacity_ckb"),
+    )
 
     is_full = level1.get("mode") == "full_count"
     if not is_full and not allow_non_final:
@@ -230,11 +291,11 @@ def build_all(data_dir, out_root, allow_non_final=False):
     if not is_full:
         banner_md = (
             f"> **NON-FINAL BUILD**: Built from a non-final snapshot ({BT}mode={level1.get('mode')}{BT}). "
-            "Do not publish as final Phase 1 results.\n\n"
+            "Do not publish as final results.\n\n"
         )
         banner_html = (
             '<div class="banner warn"><strong>NON-FINAL BUILD:</strong> Built from a non-final snapshot '
-            f'(<code>mode={html.escape(str(level1.get("mode")))}</code>). Do not publish as final Phase 1 results.</div>'
+            f'(<code>mode={html.escape(str(level1.get("mode")))}</code>). Do not publish as final results.</div>'
         )
 
     val_by_class = validation.get("by_class", {})
@@ -301,12 +362,13 @@ def build_all(data_dir, out_root, allow_non_final=False):
         prev_md = "Preview comparison not available for this run."
 
     if recon:
+        diff_share_str = f"{recon['diff_share'] * 100:+.4f}%" if recon.get("diff_share") is not None else "n/a"
         recon_md = (
             f"Census capacity total (blocks {recon['census_heights'][0]:,}–{recon['census_heights'][1]:,}): "
             f"**{fmt_ckb(recon['census_total_ckb'], 2)} CKB**. "
             f"Full enumeration total (blocks {recon['enumeration_heights'][0]:,}–{recon['enumeration_heights'][1]:,}): "
             f"**{fmt_ckb(recon['enumerated_total_ckb'], 2)} CKB** "
-            f"(difference: {recon['diff_ckb']:+,.2f} CKB, {recon['diff_share'] * 100:+.4f}%, attributable to live UTXO changes between block heights)."
+            f"(difference: {recon['diff_ckb']:+,.2f} CKB, {diff_share_str}, attributable to live UTXO changes between block heights)."
         )
     else:
         recon_md = "Census reconciliation not computed for this run."
@@ -336,7 +398,7 @@ def build_all(data_dir, out_root, allow_non_final=False):
 
     nl = "\n"
     report_md = (
-        f"# CKB Quantum Exposure Index — Phase 1 Report\n\n{banner_md}"
+        f"# CKB Quantum Exposure Index — Report\n\n{banner_md}"
         f"Snapshot window: CKB mainnet blocks **{h_start:,}** to **{h_end:,}** (generated {BT}{generated_utc}{BT}, public RPC {BT}{census['rpc']}{BT}).\n\n"
         "**What \"exposed\" means in this report:** a lock is labelled *exposed* if at least one committed transaction on CKB mainnet has consumed a cell under that exact lock, which publishes its compressed secp256k1 public key recoverably in the witness. **Exposed means public key published on-chain. It does not mean stolen, at risk today, or breakable with any computer that exists now.** All observations come first; the conditional quantum interpretation is kept in a separate section below.\n\n---\n\n"
         "## 1. Observed On-Chain Figures\n\n### Headline Summary\n\n"
@@ -377,7 +439,7 @@ def build_all(data_dir, out_root, allow_non_final=False):
         "- A key shared off-chain (xpub, co-signer, payment channel open, or another chain) is invisible on-chain.\n"
         "- An unspent default lock is still protected only by secp256k1 at the moment it spends unless it migrates to a post-quantum lock.\n\n---\n\n"
         "## 4. Scope, Privacy, and Reproduction\n\n"
-        f"- **In scope (Phase 1):** {BT}secp256k1_blake160{BT} default lock ({BT}hash_type = type{BT}), Nervos DAO cells by lock and phase, and SPHINCS+ adoption metrics.\n"
+        f"- **In scope:** {BT}secp256k1_blake160{BT} default lock ({BT}hash_type = type{BT}), Nervos DAO cells by lock and phase, and SPHINCS+ adoption metrics.\n"
         "- **Out of scope (deferred):** other lock classes, key-level (Level-2) witness scans, issuer/upgrade authorities, RGB++, live dashboards, Rust CLI, and wallet/migration tools.\n"
         f"- **Privacy:** only aggregates are published. Per-lock working files stay in local gitignored {BT}cache/{BT}.\n"
         f"- **Reproduction:** see {BT}REPRODUCTION.md{BT} and {BT}METHODOLOGY.md{BT}. Every figure above links directly to the JSON/CSV snapshot files in {BT}data/{BT}.\n"
@@ -438,12 +500,13 @@ def build_all(data_dir, out_root, allow_non_final=False):
         for r in dao_rows
     )
 
+    total_checks_display = validation.get("total_checks_including_supplements") or validation.get("total_checks_planned")
     index_html = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CKB Quantum Exposure Index — Phase 1 Snapshot</title>
+  <title>CKB Quantum Exposure Index — Snapshot</title>
   <style>
     :root {{ color-scheme: light; --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --accent: #0f766e; }}
     * {{ box-sizing: border-box; }}
@@ -472,7 +535,7 @@ def build_all(data_dir, out_root, allow_non_final=False):
 </head>
 <body>
 <main>
-  <h1>CKB Quantum Exposure Index — Phase 1</h1>
+  <h1>CKB Quantum Exposure Index</h1>
   <p class="lead">One-off static snapshot of CKB mainnet blocks <strong>{h_start:,}–{h_end:,}</strong> (generated <code>{html.escape(generated_utc)}</code>, public RPC <code>{html.escape(census["rpc"])}</code>). Aggregates only; no address lists.</p>
   {banner_html}
   <div class="banner"><strong>Definition of "exposed":</strong> the lock's secp256k1 public key has been published on-chain because at least one committed transaction consumed a cell under that exact lock. It does <strong>not</strong> mean stolen, at risk today, or breakable with any computer that exists now. Level-1 is a lower bound.</div>
@@ -480,7 +543,7 @@ def build_all(data_dir, out_root, allow_non_final=False):
     <div class="card"><div class="k">Default-Lock Exposed (Full Count)</div><div class="v">{fmt_pct(tot["exposed_share"])}</div><div class="s">{fmt_b(tot["exposed_capacity_ckb"])} of {fmt_b(tot["capacity_ckb"])} CKB<br/>{fmt_int(tot["exposed_locks"])} of {fmt_int(tot["locks"])} locks</div></div>
     <div class="card"><div class="k">Nervos DAO (Default Lock)</div><div class="v">{fmt_pct(dao["exposed_share"])}</div><div class="s">{fmt_b(dao["exposed_capacity_ckb"])} of {fmt_b(dao["capacity_ckb"])} CKB<br/>{fmt_int(dao["exposed_locks"])} of {fmt_int(dao["locks"])} locks</div></div>
     <div class="card"><div class="k">SPHINCS+ Adoption</div><div class="v">{fmt_ckb(census["sphincs_plus_total_ckb"])} CKB</div><div class="s">{fmt_pct(census.get("sphincs_plus_share_of_circulating"))} of supply &middot; {fmt_int(census.get("sphincs_plus_cells"))} cells &middot; {fmt_int(census.get("sphincs_plus_distinct_locks"))} locks<br/>{fmt_pct(census.get("sphincs_plus_share_in_dao"))} in Nervos DAO</div></div>
-    <div class="card"><div class="k">Validation Checks</div><div class="v">{fmt_int(validation.get("total_checks_planned"))} checks</div><div class="s">3 classes &times; 2 labels (seed {validation["seed"]})<br/>Undetermined locks: {fmt_int(tot["undetermined_locks"])}</div></div>
+    <div class="card"><div class="k">Validation Checks</div><div class="v">{fmt_int(total_checks_display)} checks</div><div class="s">3 classes &times; 2 labels (seed {validation["seed"]})<br/>Undetermined locks: {fmt_int(tot["undetermined_locks"])}</div></div>
   </div>
   <h2>1. Observed On-Chain Measurements</h2>
   <div class="panel">{tier_svg}</div>
@@ -498,58 +561,115 @@ def build_all(data_dir, out_root, allow_non_final=False):
   <h2>4. Conditional Quantum Interpretation</h2>
   <div class="panel"><p>The figures above are observed facts about on-chain spend history and recoverable secp256k1 signatures. <strong>If</strong> a cryptographically relevant quantum computer capable of running Shor's algorithm against secp256k1 ever existed, public keys already published on-chain would be the ones it could target offline. This snapshot makes no timeline claim and does not mean any funds are at risk today.</p><p>Level-1 is strictly a lower bound: keys revealed through other locks on CKB, on other chains, or off-chain (such as xpubs, co-signers, or channel opens) are not counted here.</p></div>
   <h2>5. Snapshot Files</h2>
-  <div class="panel"><ul><li><a href="./data/report.json">data/report.json</a> &mdash; combined aggregate report JSON</li><li><a href="./data/census.json">data/census.json</a> &mdash; capacity census, SPHINCS+ metrics, and Explorer DAO cross-check</li><li><a href="./data/level1.json">data/level1.json</a> &mdash; full Level-1 exposure counts and preview comparison</li><li><a href="./data/validation.json">data/validation.json</a> &mdash; per-class validation counts and 95% error intervals</li><li><a href="./data/balance_tiers.csv">data/balance_tiers.csv</a> &mdash; exposure by lock balance tier</li><li><a href="./data/dao_by_lock.csv">data/dao_by_lock.csv</a> &mdash; Nervos DAO breakdown by lock family and phase</li></ul></div>
-  <footer>CKB Quantum Exposure Index (Phase 1) &middot; Static one-off snapshot built directly from repository JSON/CSV files. No server, no tracking, no address lists.</footer>
+  <div class="panel"><ul><li><a href="./data/report.json">data/report.json</a> &mdash; combined aggregate report JSON</li><li><a href="./data/census.json">data/census.json</a> &mdash; capacity census, SPHINCS+ metrics, and Explorer DAO cross-check</li><li><a href="./data/level1.json">data/level1.json</a> &mdash; full Level-1 exposure counts and preview comparison</li><li><a href="./data/validation.json">data/validation.json</a> &mdash; per-class validation counts and 95% error intervals</li><li><a href="./data/balance_tiers.csv">data/balance_tiers.csv</a> &mdash; exposure by lock balance tier</li><li><a href="./data/stratum_a_bands.csv">data/stratum_a_bands.csv</a> &mdash; large-cell (&ge; 1M CKB) locks by balance band</li><li><a href="./data/dao_by_lock.csv">data/dao_by_lock.csv</a> &mdash; Nervos DAO breakdown by lock family and phase</li></ul></div>
+  <footer>CKB Quantum Exposure Index &middot; Static one-off snapshot built directly from repository JSON/CSV files. No server, no tracking, no address lists.</footer>
 </main>
 </body>
-</html>"""
+</html>
+"""
     with open(os.path.join(docs_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(index_html)
 
     ov = validation.get("overall", {})
     fu = validation.get("follow_up")
+    target = validation.get("target_n_per_class_and_label", 100)
+    planned = validation.get("total_checks_planned", 0)
     tx_total = sum(tx_cmp.values()) if tx_cmp else 0
+    tot_exp_pass = ov.get("exposed", {}).get("passed", 0)
+    tot_exp_conc = ov.get("exposed", {}).get("conclusive_n", 0)
+    tot_nexp_pass = ov.get("not_exposed", {}).get("passed", 0)
+    tot_nexp_conc = ov.get("not_exposed", {}).get("conclusive_n", 0)
+    tot_failed = ov.get("exposed", {}).get("failed", 0) + ov.get("not_exposed", {}).get("failed", 0)
     if fu:
-        n_supp = sum(d["drawn"] for d in fu.get("supplemental_samples", {}).values())
-        supp_pass = sum(c for d in fu.get("supplemental_samples", {}).values() for k, c in d["outcomes"].items() if k == "pass")
+        orig_by_cls = validation.get("original_sample", {}).get("by_class", {})
+        nc_counts = _tally_original_non_conclusive(orig_by_cls)
+        n_orig_nc = sum(nc_counts.values())
+        reasons_str = _describe_non_conclusive_reasons(nc_counts)
+        resolved = fu.get("resolved_original_checks", [])
+        n_resolved = len(resolved)
+        n_resolved_pass = sum(1 for r in resolved if r.get("resolved_outcome") == "pass")
+        supp_map = fu.get("supplemental_samples", {})
+        n_supp = sum(d["drawn"] for d in supp_map.values())
+        n_supp_groups = len(supp_map)
+        supp_pass = sum(c for d in supp_map.values() for k, c in d["outcomes"].items() if k == "pass")
         orig_short = []
         names = {"large_cells": "large cells", "small_cells": "small cells", "dao": "DAO"}
         for cls in ("large_cells", "small_cells", "dao"):
             for lab in ("exposed", "not_exposed"):
-                o = validation.get("original_sample", {}).get("by_class", {}).get(cls, {}).get(lab, {})
-                if o and o.get("conclusive_n", 0) < validation.get("target_n_per_class_and_label", 100):
+                o = orig_by_cls.get(cls, {}).get(lab, {})
+                if o and o.get("conclusive_n", 0) < target:
                     orig_short.append(f"{names[cls]} {'exposed' if lab == 'exposed' else 'not exposed'} {o['conclusive_n']}")
-        min_conc = min(validation["by_class"][c][l]["conclusive_n"] for c in ("large_cells", "small_cells", "dao") for l in ("exposed", "not_exposed"))
+        min_conc = min(
+            validation["by_class"][c][l]["conclusive_n"]
+            for c in ("large_cells", "small_cells", "dao")
+            for l in ("exposed", "not_exposed")
+        )
+        n_unresolved_orig = n_orig_nc - n_resolved
+        supp_para = ""
+        if n_resolved > 0:
+            supp_para += (
+                f"For the {fmt_int(n_resolved)} resolved original {'check' if n_resolved == 1 else 'checks'}, "
+                f"an alternative raw transaction of the same lock was checked and {fmt_int(n_resolved_pass)} of {fmt_int(n_resolved)} passed. "
+            )
+        if n_supp > 0:
+            supp_para += (
+                (f"The remaining {fmt_int(n_unresolved_orig)} inconclusive {'check was' if n_unresolved_orig == 1 else 'checks were'} left as they were, and " if n_unresolved_orig > 0 else "")
+                + f"{fmt_int(n_supp)} extra {'lock was' if n_supp == 1 else 'locks were'} drawn at random from the same "
+                f"{'group' if n_supp_groups == 1 else f'{n_supp_groups} groups'}, using the same seed, until each group reached {fmt_int(target)} conclusive checks. "
+                f"{fmt_int(supp_pass)} of those {fmt_int(n_supp)} passed. "
+                f"Because the extras were only added where checks came back inconclusive, "
+                f"{'that group' if n_supp_groups == 1 else f'those {n_supp_groups} groups'} ended up with more than {fmt_int(target)} checks. "
+                f"The extra locks were still chosen at random, not by hand."
+            )
+        if tot_failed == 0 and min_conc > 0:
+            bound_sentence = f"With no failures in {fmt_int(min_conc)} conclusive checks, the 95% rule-of-three upper bound on the misclassification rate in each group is about {fmt_pct(3.0 / min_conc, 2)}."
+        else:
+            bound_sentence = f"Per-group 95% Clopper-Pearson misclassification intervals are reported in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
         val_text = (
-            f"The proposal asks for at least 100 checked locks in each of six groups: large cells, small cells and default-lock DAO, "
-            f"each split into exposed and not exposed. The first seeded sample (seed {validation['seed']}) drew 100 locks per group, "
-            f"600 in total. Five of those checks didn't reach a result. Two exposed locks were skipped because the spending transaction "
-            f"the checker picked had more than 300 inputs, and three not-exposed locks were inconclusive because the Explorer only showed "
-            f"part of the inputs of some of their transactions and the raw-transaction lookup gave up on transactions with more than 1,000 inputs. "
-            f"That left four groups just under 100 conclusive checks ({', '.join(orig_short)}).\n\n"
-            f"For the two skipped exposed locks, I checked a smaller spending transaction from the same lock instead, and both passed the "
-            f"signature recovery. I left the three inconclusive not-exposed checks as they were and drew {n_supp} extra locks at random from the "
-            f"same groups, using the same seed, until each group had 100 conclusive checks. {supp_pass} of those {n_supp} passed. "
-            f"Because the extras were only added where checks came back inconclusive, those two groups ended up with a few more than 100 checks. "
-            f"The extra locks were still chosen at random, not by hand.\n\n"
-            f"In the end, every group has at least {min_conc} conclusive checks. "
-            f"{fmt_int(ov.get('exposed', {}).get('passed'))} of {fmt_int(ov.get('exposed', {}).get('conclusive_n'))} exposed checks passed "
-            f"signature recovery from the raw transaction, and {fmt_int(ov.get('not_exposed', {}).get('passed'))} of {fmt_int(ov.get('not_exposed', {}).get('conclusive_n'))} "
-            f"not-exposed checks passed the Explorer check, with {fmt_int(ov.get('exposed', {}).get('failed', 0) + ov.get('not_exposed', {}).get('failed', 0))} failures. "
-            f"With no failures in 100 checks, the 95% upper bound on the misclassification rate in each group is about 3%. "
+            f"The proposal asks for at least {fmt_int(target)} checked locks in each of six groups: large cells, small cells and default-lock DAO, "
+            f"each split into exposed and not exposed. The first seeded sample (seed {validation['seed']}) drew up to {fmt_int(target)} locks per group, "
+            f"{fmt_int(planned)} in total. "
+            + (
+                f"{fmt_int(n_orig_nc)} of those checks didn't reach a result: {reasons_str}. "
+                + (f"That left {len(orig_short)} {'group' if len(orig_short) == 1 else 'groups'} under {fmt_int(target)} conclusive checks ({', '.join(orig_short)})." if orig_short else "")
+                if n_orig_nc > 0
+                else "All original checks reached a conclusive result."
+            )
+            + (f"\n\n{supp_para.strip()}" if supp_para.strip() else "")
+            + f"\n\nIn the end, the smallest group has {fmt_int(min_conc)} conclusive checks. "
+            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} exposed checks passed "
+            f"signature recovery from the raw transaction, and {fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} "
+            f"not-exposed checks passed the Explorer check, with {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}. "
+            f"{bound_sentence} "
             f"The Explorer and RPC transaction counts matched for {fmt_int(tx_cmp.get('exact_match', 0))} of the {fmt_int(tx_total)} checks. "
             f"The per-group numbers, including the original inconclusive results, are in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
         )
     else:
         val_text = (
-            f"{fmt_int(validation.get('total_checks_planned'))} sampled locks were checked across the three classes and both labels (seed {validation['seed']}). "
-            f"{fmt_int(ov.get('exposed', {}).get('passed'))} of {fmt_int(ov.get('exposed', {}).get('conclusive_n'))} conclusive exposed checks passed, and "
-            f"{fmt_int(ov.get('not_exposed', {}).get('passed'))} of {fmt_int(ov.get('not_exposed', {}).get('conclusive_n'))} conclusive not-exposed checks passed."
+            f"{fmt_int(planned)} sampled locks were checked across the three classes and both labels (seed {validation['seed']}). "
+            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} conclusive exposed checks passed, and "
+            f"{fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} conclusive not-exposed checks passed, "
+            f"with {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}."
+        )
+
+    undet_n = tot["undetermined_locks"]
+    undet_word = "lock" if undet_n == 1 else "locks"
+    if dao_xcheck is None:
+        dao_xcheck_sentence = f"The Explorer {BT}total_deposit{BT} cross-check was unavailable during this run."
+    elif dao_xcheck_diff is not None and abs(dao_xcheck_diff) < 1e-6:
+        dao_xcheck_sentence = (
+            f"The DAO deposit total from the RPC ({fmt_ckb(census['dao_deposit_ckb'], 2)} CKB) matches the Explorer's {BT}total_deposit{BT} "
+            f"({fmt_ckb(dao_xcheck, 2)} CKB)."
+        )
+    else:
+        dao_xcheck_sentence = (
+            f"The DAO deposit total from the RPC ({fmt_ckb(census['dao_deposit_ckb'], 2)} CKB) differed from the Explorer's {BT}total_deposit{BT} "
+            f"({fmt_ckb(dao_xcheck, 2)} CKB) by {dao_xcheck_diff:+,.2f} CKB."
         )
 
     inside_free = prev_cmp.get("within_preview_assumption_free_bounds") if prev_cmp else None
     talk_draft = (
-        f"{banner_md}Phase 1 of the CKB Quantum Exposure Index is finished. Below are the full-count results from CKB mainnet, "
+        f"{banner_md}The CKB Quantum Exposure Index full count is finished. Below are the results from CKB mainnet, "
         f"taken between blocks {h_start:,} and {h_end:,}.\n\n"
         "\"Exposed\" here only means the lock has spent at least once on-chain, so its compressed secp256k1 public key can be "
         "recovered from the witness. It doesn't mean the funds were stolen or that anyone can break them today.\n\n"
@@ -558,14 +678,13 @@ def build_all(data_dir, out_root, allow_non_final=False):
         f"({BT}secp256k1_blake160{BT}), spread over {fmt_int(tot['locks'])} locks and {fmt_int(tot['cells'])} cells. "
         f"Of that, {fmt_ckb(tot['exposed_capacity_ckb'])} CKB ({fmt_pct(tot['exposed_share'])}) sits under locks that have spent before. "
         f"That's {fmt_int(tot['exposed_locks'])} locks, or {fmt_pct(tot['exposed_lock_share'])} of all default locks. "
-        f"{fmt_int(tot['undetermined_locks'])} lock ({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB) couldn't be classified and is reported separately.\n\n"
+        f"{fmt_int(undet_n)} {undet_word} ({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB) couldn't be classified and is reported separately.\n\n"
         f"- Large cells (locks holding at least one cell of 1M CKB or more): {fmt_pct(sa['exposed_share'])} exposed, "
         f"{fmt_ckb(sa['exposed_capacity_ckb'])} of {fmt_ckb(sa['capacity_ckb'])} CKB ({fmt_int(sa['exposed_locks'])} of {fmt_int(sa['locks'])} locks).\n"
         f"- Small cells (locks holding at least one cell under 1M CKB): {fmt_pct(sb['exposed_share'])} exposed, "
         f"{fmt_ckb(sb['exposed_capacity_ckb'])} of {fmt_ckb(sb['capacity_ckb'])} CKB ({fmt_int(sb['exposed_locks'])} of {fmt_int(sb['locks'])} locks).\n"
         f"- Nervos DAO holds {fmt_ckb(census['dao_total_ckb'])} CKB in total across {fmt_int(census['dao_cells'])} cells. "
-        f"The DAO deposit total from the RPC ({fmt_ckb(census['dao_deposit_ckb'], 2)} CKB) matches the Explorer's {BT}total_deposit{BT} "
-        f"({fmt_ckb(dao_xcheck, 2)} CKB). For DAO cells under the default lock, {fmt_pct(dao['exposed_share'])} of the CKB is under locks that have spent before "
+        f"{dao_xcheck_sentence} For DAO cells under the default lock, {fmt_pct(dao['exposed_share'])} of the CKB is under locks that have spent before "
         f"({fmt_ckb(dao['exposed_capacity_ckb'])} of {fmt_ckb(dao['capacity_ckb'])} CKB, {fmt_int(dao['exposed_locks'])} of {fmt_int(dao['locks'])} locks).\n"
         f"- SPHINCS+ locks hold {fmt_ckb(census['sphincs_plus_total_ckb'])} CKB, which is {fmt_pct(census.get('sphincs_plus_share_of_circulating'))} of circulating supply, "
         f"in {fmt_int(census.get('sphincs_plus_cells'))} cells under {fmt_int(census.get('sphincs_plus_distinct_locks'))} distinct locks. "
@@ -582,7 +701,7 @@ def build_all(data_dir, out_root, allow_non_final=False):
         "revealed through another lock type, or off-chain, won't show up in a scan of default-lock spends.\n\n"
         "Code, report and reproduction\n\n"
         "- Code, full report, methodology, and the aggregate JSON/CSV files: https://github.com/chukwuma619/ckb-qei\n"
-        "- Static report page: [link to the static report page, once it's published]\n"
+        f"- Static report page: {site_url}\n"
         f"- {BT}./reproduce.sh{BT} reruns the whole thing against the public RPC (see {BT}REPRODUCTION.md{BT}), and {BT}lock_has_spent{BT} in "
         f"{BT}qei/common.py{BT} checks a single lock locally. A rerun reads the chain as it is at that time, so the numbers will move a bit as cells are "
         f"created and spent. Only aggregates are published. The per-lock working files stay local in {BT}cache/{BT}.\n"
@@ -598,8 +717,9 @@ def main():
     ap.add_argument("--data-dir", default="data", help="Directory containing census.json, level1.json, validation.json")
     ap.add_argument("--out-root", default=".", help="Repo root for REPORT.md, docs/index.html, TALK_POST_DRAFT.md")
     ap.add_argument("--allow-non-final", action="store_true", help="Allow building watermarked outputs from non-final snapshots")
+    ap.add_argument("--site-url", default="https://chukwuma619.github.io/ckb-qei/", help="Published static report URL for TALK_POST_DRAFT.md")
     args = ap.parse_args()
-    build_all(args.data_dir, args.out_root, allow_non_final=args.allow_non_final)
+    build_all(args.data_dir, args.out_root, allow_non_final=args.allow_non_final, site_url=args.site_url)
 
 
 if __name__ == "__main__":

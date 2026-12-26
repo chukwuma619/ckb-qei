@@ -1,6 +1,6 @@
 """Per-class validation of Level-1 classifications against raw transactions and the CKB Explorer API.
 
-Implements Section 5 of the approved Phase 1 proposal:
+Implements Section 5 of the methodology:
 1. Raw-transaction check of 'exposed' locks (rebuild sighash-all message, recover secp256k1 pubkey,
    confirm blake160(pubkey) == lock args).
 2. Independent check of 'not exposed' locks via CKB Explorer API (separate database), resolving
@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from qei.common import (
     RPC_URL,
     SECP256K1_BLAKE160,
+    _tx_pos,
     binomial_ci_95,
     blake160,
     ckb_hash,
@@ -44,8 +45,6 @@ from qei.common import (
     tip,
     write_json,
 )
-
-import coincurve
 
 DEFAULT_N = int(os.environ.get("QEI_VALIDATE_N", "100"))
 DEFAULT_SEED = int(os.environ.get("QEI_VALIDATE_SEED", "20261217"))
@@ -75,11 +74,18 @@ def get_tx(tx_hash):
 
 
 def zero_lock(w):
-    """WitnessArgs (molecule table) with the lock field's bytes zeroed."""
+    """WitnessArgs (molecule table) with the lock field's bytes zeroed.
+    Raises ValueError on malformed or truncated Molecule bytes."""
+    if len(w) < 16:
+        raise ValueError(f"WitnessArgs too short ({len(w)} bytes)")
     b = bytearray(w)
-    off0, off1 = struct.unpack_from("<II", b, 4)
+    _total_size, off0, off1, _off2 = struct.unpack_from("<IIII", b, 0)
+    if not (16 <= off0 <= off1 <= len(b)):
+        raise ValueError(f"Invalid WitnessArgs offsets: off0={off0}, off1={off1}, len={len(b)}")
     if off1 - off0 >= 4:
         n = struct.unpack_from("<I", b, off0)[0]
+        if off0 + 4 + n > off1:
+            raise ValueError(f"Invalid WitnessArgs lock length: n={n}, off0={off0}, off1={off1}")
         sig = bytes(b[off0 + 4 : off0 + 4 + n])
         b[off0 + 4 : off0 + 4 + n] = bytes(n)
         return bytes(b), sig
@@ -105,59 +111,108 @@ def tx_spends_lock(tx_hash, lock):
     return False
 
 
-def check_exposed(args_hex):
-    """Verify an 'exposed' lock by recovering the secp256k1 public key from a raw spending tx."""
+def check_exposed(args_hex, max_pages=40, page_size=1000, max_large_tx_skips=10):
+    """Verify an 'exposed' lock by recovering the secp256k1 public key from a raw spending tx.
+    Pages both desc and asc like lock_has_spent, and tries alternative spending transactions if
+    the first one has > 300 inputs."""
+    import coincurve
+
     lock = script(SECP256K1_BLAKE160, args_hex)
     sk = search_key(lock, "lock", "exact")
-    cur = None
-    hit = None
-    for _ in range(40):
-        r = rpc("get_transactions", [sk, "asc", "0x64"] + ([cur] if cur else []), timeout=REQ_TIMEOUT, tries=REQ_TRIES)
-        hit = next((o for o in r["objects"] if o.get("io_type") == "input"), None)
-        if hit or len(r["objects"]) < 100:
+    cur = {"desc": None, "asc": None}
+    asc_high = None
+    desc_low = None
+    seen_txs = set()
+    skipped_large = 0
+    exhausted_or_met = False
+
+    for _ in range(max_pages):
+        for order in ("desc", "asc"):
+            p = [sk, order, hex(page_size)] + ([cur[order]] if cur[order] else [])
+            r = rpc("get_transactions", p, timeout=REQ_TIMEOUT, tries=REQ_TRIES)
+            objs = r["objects"]
+            for o in objs:
+                if o.get("io_type") != "input":
+                    continue
+                txh = o["tx_hash"]
+                if txh in seen_txs:
+                    continue
+                seen_txs.add(txh)
+                tx = get_tx(txh)
+                if not tx:
+                    return "error_tx_not_found"
+                if len(tx["inputs"]) > 300:
+                    skipped_large += 1
+                    if skipped_large >= max_large_tx_skips:
+                        return "skipped_large_tx"
+                    continue
+                group = []
+                for i, inp in enumerate(tx["inputs"]):
+                    po = inp["previous_output"]
+                    if int(po["tx_hash"], 16) == 0:
+                        continue
+                    prev_tx = get_tx(po["tx_hash"])
+                    if not prev_tx:
+                        return "error_tx_not_found"
+                    prev = prev_tx["outputs"][int(po["index"], 16)]["lock"]
+                    if prev == lock:
+                        group.append(i)
+                if int(o["io_index"], 16) not in group:
+                    return "fail_group"
+                wit = [bytes.fromhex(w[2:]) for w in tx["witnesses"]]
+                if not group or group[0] >= len(wit):
+                    return "fail_missing_witness"
+                try:
+                    first, sig = zero_lock(wit[group[0]])
+                except ValueError:
+                    return "fail_malformed_witness"
+                if len(sig) != 65:
+                    return "fail_sig_len"
+                m = bytes.fromhex(txh[2:]) + struct.pack("<Q", len(first)) + first
+                for i in group[1:]:
+                    if i < len(wit):
+                        m += struct.pack("<Q", len(wit[i])) + wit[i]
+                for i in range(len(tx["inputs"]), len(wit)):
+                    m += struct.pack("<Q", len(wit[i])) + wit[i]
+                msg = ckb_hash(m)
+                pub = coincurve.PublicKey.from_signature_and_message(sig, msg, hasher=None).format(compressed=True)
+                return "pass" if "0x" + blake160(pub).hex() == args_hex else "fail_pubkey_mismatch"
+
+            last_cur = r.get("last_cursor")
+            if len(objs) < page_size or not last_cur or last_cur == "0x":
+                exhausted_or_met = True
+                break
+            pos = _tx_pos(objs[-1])
+            if pos is not None:
+                if order == "asc":
+                    asc_high = pos
+                else:
+                    desc_low = pos
+                if asc_high is not None and desc_low is not None and asc_high >= desc_low:
+                    exhausted_or_met = True
+                    break
+            cur[order] = last_cur
+        if exhausted_or_met:
             break
-        cur = r["last_cursor"]
-    if not hit:
-        return "fail_no_input_found"
-    tx = get_tx(hit["tx_hash"])
-    if not tx:
-        return "error_tx_not_found"
-    if len(tx["inputs"]) > 300:
+
+    if skipped_large > 0:
         return "skipped_large_tx"
-    group = []
-    for i, inp in enumerate(tx["inputs"]):
-        if int(inp["previous_output"]["tx_hash"], 16) == 0:
-            continue
-        prev = get_tx(inp["previous_output"]["tx_hash"])["outputs"][int(inp["previous_output"]["index"], 16)]["lock"]
-        if prev == lock:
-            group.append(i)
-    if int(hit["io_index"], 16) not in group:
-        return "fail_group"
-    wit = [bytes.fromhex(w[2:]) for w in tx["witnesses"]]
-    if not group or group[0] >= len(wit):
-        return "fail_missing_witness"
-    first, sig = zero_lock(wit[group[0]])
-    if len(sig) != 65:
-        return "fail_sig_len"
-    m = bytes.fromhex(hit["tx_hash"][2:]) + struct.pack("<Q", len(first)) + first
-    for i in group[1:]:
-        if i < len(wit):
-            m += struct.pack("<Q", len(wit[i])) + wit[i]
-    for i in range(len(tx["inputs"]), len(wit)):
-        m += struct.pack("<Q", len(wit[i])) + wit[i]
-    msg = ckb_hash(m)
-    pub = coincurve.PublicKey.from_signature_and_message(sig, msg, hasher=None).format(compressed=True)
-    return "pass" if "0x" + blake160(pub).hex() == args_hex else "fail_pubkey_mismatch"
+    return "fail_no_input_found" if exhausted_or_met else "inconclusive_no_input_in_window"
 
 
-def check_not_exposed_and_explorer_txs(args_hex):
-    """Verify a 'not exposed' lock via CKB Explorer API, returning (classification_outcome, explorer_total, explorer_tx_hashes)."""
+def check_not_exposed_and_explorer_txs(args_hex, snapshot_tip_block=None):
+    """Verify a 'not exposed' lock via CKB Explorer API, returning (classification_outcome, explorer_total, explorer_tx_hashes).
+    When snapshot_tip_block is given, transactions committed after that block are excluded from the
+    spend-failure check (to avoid false failures from spends occurring after level1.py finished) while
+    still being included in exp_hashes for tx-count comparison."""
     lock = script(SECP256K1_BLAKE160, args_hex)
     addr = full_address(lock)
     page = 1
     ntx = 0
+    ntx_in_snapshot = 0
     exp_total = None
     exp_hashes = set()
+    saw_inconclusive_truncated = False
     while True:
         time.sleep(EXPLORER_DELAY)
         d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
@@ -169,21 +224,34 @@ def check_not_exposed_and_explorer_txs(args_hex):
             txh = a["transaction_hash"]
             exp_hashes.add(txh)
             ntx += 1
+            blk_raw = a.get("block_number")
+            blk = None
+            if blk_raw is not None:
+                try:
+                    blk = int(blk_raw, 16) if isinstance(blk_raw, str) and blk_raw.startswith("0x") else int(blk_raw)
+                except (ValueError, TypeError):
+                    blk = None
+            if snapshot_tip_block is not None and blk is not None and blk > snapshot_tip_block:
+                continue
+            ntx_in_snapshot += 1
             if any(i.get("address_hash") == addr for i in a.get("display_inputs", [])):
-                return "fail_spend_found", exp_total, exp_hashes
+                return "fail_spend_found", exp_total, None
             if int(a.get("display_inputs_count", 0)) > len(a.get("display_inputs", [])):
                 spent = tx_spends_lock(txh, lock)
                 if spent is None:
-                    return "inconclusive_truncated_inputs", exp_total, exp_hashes
-                if spent:
-                    return "fail_spend_found", exp_total, exp_hashes
+                    saw_inconclusive_truncated = True
+                elif spent:
+                    return "fail_spend_found", exp_total, None
         total_pages = int(meta.get("total_pages", 1))
         if page >= total_pages:
             break
         page += 1
         if page > 50:
-            return "inconclusive_too_many_txs", exp_total, exp_hashes
-    outcome = "pass" if ntx > 0 else "inconclusive_no_txs_in_explorer"
+            return "inconclusive_too_many_txs", exp_total, None
+    if saw_inconclusive_truncated:
+        return "inconclusive_truncated_inputs", exp_total, exp_hashes
+    relevant_ntx = ntx_in_snapshot if snapshot_tip_block is not None else ntx
+    outcome = "pass" if relevant_ntx > 0 else "inconclusive_no_txs_in_explorer"
     return outcome, exp_total, exp_hashes
 
 
@@ -194,7 +262,7 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     addr = full_address(lock)
 
     try:
-        rpc_hashes, rpc_truncated = rpc_tx_hashes(lock, max_pages=40, page_size=1000)
+        rpc_hashes, rpc_truncated = rpc_tx_hashes(lock, max_pages=40, page_size=1000, timeout=REQ_TIMEOUT, tries=REQ_TRIES)
     except Exception as e:
         return "error_rpc_" + type(e).__name__
 
@@ -238,7 +306,7 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
         return "exact_match"
 
     spend_in_diff = False
-    unresolved = False
+    unresolved = len(diff_txs) > 50
     for txh in list(diff_txs)[:50]:
         spent = tx_spends_lock(txh, lock)
         if spent is None:
@@ -303,8 +371,15 @@ def find_previous_run_exposure(cache_dir, current_run_dir):
     runs_dir = os.path.join(cache_dir, "runs")
     if not os.path.isdir(runs_dir):
         return None
+    curr_meta_p = os.path.join(current_run_dir, "meta.json")
+    curr_cutoff = None
+    if os.path.exists(curr_meta_p):
+        with open(curr_meta_p, encoding="utf-8") as f:
+            curr_meta = json.load(f)
+        curr_cutoff = curr_meta.get("completed_utc") or curr_meta.get("started_utc")
+
     candidates = []
-    for name in sorted(os.listdir(runs_dir)):
+    for name in os.listdir(runs_dir):
         d = os.path.join(runs_dir, name)
         if os.path.abspath(d) == os.path.abspath(current_run_dir):
             continue
@@ -312,9 +387,20 @@ def find_previous_run_exposure(cache_dir, current_run_dir):
             continue
         exp_p = os.path.join(d, "exposure.json")
         meta_p = os.path.join(d, "meta.json")
-        if os.path.exists(exp_p) and os.path.exists(meta_p):
-            candidates.append(exp_p)
-    return candidates[-1] if candidates else None
+        if not (os.path.exists(exp_p) and os.path.exists(meta_p)):
+            continue
+        with open(meta_p, encoding="utf-8") as f:
+            meta = json.load(f)
+        completed = meta.get("completed_utc")
+        if not completed:
+            continue
+        if curr_cutoff and completed > curr_cutoff:
+            continue
+        candidates.append((completed, name, exp_p))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: (x[0], x[1]))
+    return candidates[-1][2]
 
 
 def classify_populations(locks_dict, exposure):
@@ -355,14 +441,14 @@ def summarize_stratum_outcomes(outcomes_dict):
     }
 
 
-def validate_one_job(job):
+def validate_one_job(job, snapshot_tip_block=None):
     key, label, a = job
     try:
         if label == "exposed":
             cls_res = check_exposed(a)
             tx_cmp = compare_tx_counts(a, label)
         else:
-            cls_res, exp_total, exp_hashes = check_not_exposed_and_explorer_txs(a)
+            cls_res, exp_total, exp_hashes = check_not_exposed_and_explorer_txs(a, snapshot_tip_block=snapshot_tip_block)
             tx_cmp = compare_tx_counts(a, label, exp_total=exp_total, exp_hashes=exp_hashes)
     except Exception as e:
         cls_res = "error_" + type(e).__name__
@@ -401,6 +487,14 @@ def main():
         locks_dict = json.load(f)
     with open(exp_path, encoding="utf-8") as f:
         exposure = json.load(f)
+    snapshot_tip_block = None
+    meta_path = os.path.join(run_dir, "meta.json")
+    if os.path.exists(meta_path):
+        with open(meta_path, encoding="utf-8") as f:
+            run_meta = json.load(f)
+        tip_end_obj = run_meta.get("tip_at_end")
+        if isinstance(tip_end_obj, dict) and "number" in tip_end_obj:
+            snapshot_tip_block = tip_end_obj["number"]
     pops = classify_populations(locks_dict, exposure)
 
     start_tip = tip()
@@ -477,7 +571,7 @@ def main():
                         job = next(it)
                     except StopIteration:
                         break
-                    in_flight[ex.submit(validate_one_job, job)] = time.monotonic()
+                    in_flight[ex.submit(validate_one_job, job, snapshot_tip_block)] = time.monotonic()
 
             refill()
             while in_flight:
@@ -513,9 +607,11 @@ def main():
             save_priv(done_now, "final")
 
     # Aggregate results per class & label (NO addresses in public output)
+    # Overall stats are deduplicated by unique (label, args) key so overlapping classes are not double-counted.
     by_class = {}
     overall_cls = {label: collections.Counter() for label in LABELS}
     overall_tx = collections.Counter()
+    seen_overall = set()
 
     for cls in CLASSES:
         by_class[cls] = {
@@ -532,11 +628,14 @@ def main():
         for label in LABELS:
             c_out = collections.Counter()
             for a in samples[cls][label]:
-                r = results_by_lock[f"{label}:{a}"]
+                key = f"{label}:{a}"
+                r = results_by_lock[key]
                 c_out[r["classification"]] += 1
                 cls_tx_counter[r["tx_count_comparison"]] += 1
-                overall_cls[label][r["classification"]] += 1
-                overall_tx[r["tx_count_comparison"]] += 1
+                if key not in seen_overall:
+                    seen_overall.add(key)
+                    overall_cls[label][r["classification"]] += 1
+                    overall_tx[r["tx_count_comparison"]] += 1
             by_class[cls][label] = summarize_stratum_outcomes(c_out)
         by_class[cls]["tx_count_comparison"] = dict(sorted(cls_tx_counter.items()))
 
@@ -560,6 +659,7 @@ def main():
             "not_exposed": summarize_stratum_outcomes(overall_cls["not_exposed"]),
             "tx_count_comparison": dict(sorted(overall_tx.items())),
         },
+        "overall_note": "Deduplicated across overlapping classes (each unique lock counted once per label).",
         "undetermined_locks_by_class": {cls: len(pops[cls]["undetermined"]) for cls in CLASSES},
         "cross_run_consistency": cross_run,
     }

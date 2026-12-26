@@ -1,9 +1,9 @@
-# CKB Quantum Exposure Index: Phase-1 Methodology (v1.0)
+# CKB Quantum Exposure Index: Methodology (v1.0)
 
 Scope of this document: the CKB default lock (`secp256k1_blake160_sighash_all`, `hash_type = type`),
 Nervos DAO cells (by lock family and phase), and the SPHINCS+ lock. Other locks (multisig, Omnilock,
 JoyID, PW-lock, ACP, RGB++), issuer and upgrade-authority analysis, key-level (Level-2) witness scans,
-live dashboards, and wallet or migration tools are out of scope for Phase 1.
+live dashboards, and wallet or migration tools are out of scope here.
 
 ## 1. What "exposed" means here
 
@@ -46,7 +46,7 @@ Implementation (`qei/common.py: lock_has_spent`):
 Both lock-level counts and capacity-level (CKB) totals are reported. Level-1 is strictly a lower bound
 on CKB behind revealed keys (Section 6).
 
-## 4. Phase-1 Full Count (replacing the preview sample)
+## 4. Full Count (replacing the preview sample)
 
 ### 4.1 Capacity Census (`scripts/census.py`)
 - **Default lock total:** `get_cells_capacity` summed over exact `args = "0x"` (so 0-byte args cells are
@@ -107,7 +107,7 @@ locks is drawn (`6 x 100 = 600` checks in total, default seed `20261217`):
 ## 6. Blind spots and limits
 
 1. **Keys revealed through other locks:** the same secp256k1 public key can sign for ACP, Omnilock, or multisig.
-   Its default lock looks "not exposed" under Level-1. Key-level (Level-2) analysis is deferred to Phase 2.
+   Its default lock looks "not exposed" under Level-1. Key-level (Level-2) analysis is deferred to future work.
 2. **Keys revealed off CKB:** keys used on other chains or signed off-chain (xpubs, co-signers, channel opens,
    message signing) are invisible to an on-chain spend scan.
 3. **Never-spent locks:** an unspent default lock is correctly classified as "not exposed" today, but its

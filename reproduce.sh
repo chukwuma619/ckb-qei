@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command Phase 1 reproduction.
+# One-command full reproduction.
 # Usage: ./reproduce.sh [RPC_URL]   (default: https://mainnet.ckb.dev/)
 set -euo pipefail
 cd "$(dirname "$0")"

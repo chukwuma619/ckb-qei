@@ -1,8 +1,12 @@
 # Third-Party Reproduction Guide
 
 Anyone with a Linux or macOS machine, Python 3.10+, and internet access can reproduce every figure in the
-CKB Quantum Exposure Index Phase 1 report against the public mainnet RPC (`https://mainnet.ckb.dev/`) and
+CKB Quantum Exposure Index report against the public mainnet RPC (`https://mainnet.ckb.dev/`) and
 the public CKB Explorer API. No local CKB node or paid infrastructure is required.
+
+Note on `coincurve`: `requirements.txt` specifies `coincurve>=20`, which is only needed by live runs of
+`scripts/validate.py` and `scripts/supplement_validation.py` (offline checks and unit tests use stdlib only).
+`coincurve` publishes prebuilt wheels for Python 3.10–3.13; Python 3.14 builds it from source.
 
 ## 1. Quick offline arithmetic check (seconds, no network)
 

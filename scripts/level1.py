@@ -16,7 +16,6 @@ import datetime
 import json
 import os
 import sys
-import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -57,7 +56,8 @@ STRATUM_A_BANDS = [
 
 
 def parse_prefixes(spec):
-    """Parse --prefixes like '0x00,0x01' or '0x00-0x03' or 'exact0x,0x00'."""
+    """Parse --prefixes like '0x00,0x01' or '0x00-0x03' or 'exact0x,0x00'.
+    Validates byte-aligned hex and rejects duplicate or overlapping prefixes."""
     out = []
     for part in spec.split(","):
         part = part.strip().lower()
@@ -67,12 +67,35 @@ def parse_prefixes(spec):
             out.append("exact0x")
         elif "-" in part:
             lo_s, hi_s = part.split("-", 1)
-            lo = int(lo_s, 16)
-            hi = int(hi_s, 16)
+            lo = int(lo_s.strip(), 16)
+            hi = int(hi_s.strip(), 16)
+            if not (0 <= lo <= hi <= 0xFF):
+                raise ValueError(f"Invalid prefix range {part!r}: bounds must satisfy 0x00 <= lo <= hi <= 0xff")
             for i in range(lo, hi + 1):
                 out.append("0x" + format(i, "02x"))
         else:
-            out.append(part if part.startswith("0x") else "0x" + part)
+            p = part if part.startswith("0x") else "0x" + part
+            if len(p) < 4 or len(p) % 2 != 0:
+                raise ValueError(f"Invalid byte-aligned prefix {part!r}: must have even length >= 4 (e.g. '0x00')")
+            try:
+                bytes.fromhex(p[2:])
+            except ValueError as e:
+                raise ValueError(f"Invalid hex prefix {part!r}") from e
+            out.append(p)
+
+    seen = set()
+    hex_prefixes = []
+    for p in out:
+        if p in seen:
+            raise ValueError(f"Duplicate prefix {p!r} in --prefixes")
+        seen.add(p)
+        if p != "exact0x":
+            hex_prefixes.append(p)
+
+    for i, a in enumerate(hex_prefixes):
+        for b in hex_prefixes[i + 1 :]:
+            if a.startswith(b) or b.startswith(a):
+                raise ValueError(f"Overlapping prefixes {a!r} and {b!r} in --prefixes")
     return out
 
 
@@ -184,7 +207,7 @@ def enumerate_prefixes(prefixes, run_dir, workers):
                 merged[a] = dict(rec)
 
     write_json(os.path.join(run_dir, "locks.json"), merged)
-    return merged, (min(prefix_tips) if prefix_tips else None), (max(prefix_tips) if prefix_tips else None)
+    return merged, (min(prefix_tips) if prefix_tips else None), (max(prefix_tips) if prefix_tips else None), bool(todo)
 
 
 def check_exposure_all(args_list, run_dir, workers, checkpoint_every=250, checkpoint_seconds=60.0):
@@ -234,41 +257,42 @@ def check_exposure_all(args_list, run_dir, workers, checkpoint_every=250, checkp
             flush=True,
         )
 
-    with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        def refill():
-            while len(in_flight) < max_in_flight:
-                try:
-                    a = next(it)
-                except StopIteration:
-                    break
-                in_flight[ex.submit(work, a)] = time.monotonic()
+    try:
+        with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+            def refill():
+                while len(in_flight) < max_in_flight:
+                    try:
+                        a = next(it)
+                    except StopIteration:
+                        break
+                    in_flight[ex.submit(work, a)] = time.monotonic()
 
-        refill()
-        while in_flight:
-            done_futs, _ = cf.wait(in_flight.keys(), timeout=30.0, return_when=cf.FIRST_COMPLETED)
-            now = time.monotonic()
-            if not done_futs:
-                oldest = max(now - started for started in in_flight.values())
-                print(
-                    f"  waiting: {len(in_flight)} locks in-flight, oldest running {oldest:.0f}s "
-                    f"(saved {already_done + checked - since_save}/{len(unique_args)})",
-                    flush=True,
-                )
-                if since_save > 0 and now - last_save >= checkpoint_seconds:
-                    save_checkpoint()
-                continue
-            for fut in done_futs:
-                in_flight.pop(fut)
-                a, res = fut.result()
-                exposure[a] = res
-                checked += 1
-                since_save += 1
             refill()
-            if since_save >= checkpoint_every or (since_save > 0 and time.monotonic() - last_save >= checkpoint_seconds):
-                save_checkpoint()
-
-    if since_save > 0 or not os.path.exists(exp_path):
-        write_json(exp_path, exposure)
+            while in_flight:
+                done_futs, _ = cf.wait(in_flight.keys(), timeout=30.0, return_when=cf.FIRST_COMPLETED)
+                now = time.monotonic()
+                if not done_futs:
+                    oldest = max(now - started for started in in_flight.values())
+                    print(
+                        f"  waiting: {len(in_flight)} locks in-flight, oldest running {oldest:.0f}s "
+                        f"(saved {already_done + checked - since_save}/{len(unique_args)})",
+                        flush=True,
+                    )
+                    if since_save > 0 and now - last_save >= checkpoint_seconds:
+                        save_checkpoint()
+                    continue
+                for fut in done_futs:
+                    in_flight.pop(fut)
+                    a, res = fut.result()
+                    exposure[a] = res
+                    checked += 1
+                    since_save += 1
+                refill()
+                if since_save >= checkpoint_every or (since_save > 0 and time.monotonic() - last_save >= checkpoint_seconds):
+                    save_checkpoint()
+    finally:
+        if since_save > 0 or not os.path.exists(exp_path):
+            write_json(exp_path, exposure)
     return exposure
 
 
@@ -362,7 +386,8 @@ def build_stratum_a_bands(locks_dict, exposure):
 def compare_with_preview(total_summary, stratum_b_summary, preview_path):
     if not os.path.exists(preview_path):
         return None
-    prev = json.load(open(preview_path, encoding="utf-8"))
+    with open(preview_path, encoding="utf-8") as f:
+        prev = json.load(f)
     est = prev["estimate"]
     ci = est["bootstrap"]["total_share_95"]
     bounds = est["assumption_free_bounds_share"]
@@ -393,7 +418,8 @@ def resolve_run_id(cache_dir, run_id_arg, fresh, is_partial):
     if run_id_arg:
         return run_id_arg
     if not fresh and not is_partial and os.path.exists(marker):
-        prev_id = open(marker, encoding="utf-8").read().strip()
+        with open(marker, encoding="utf-8") as f:
+            prev_id = f.read().strip()
         if prev_id and os.path.isdir(os.path.join(runs_dir, prev_id)):
             print(f"Resuming incomplete run: {prev_id} (use --fresh to start a new run)", flush=True)
             return prev_id
@@ -429,7 +455,8 @@ def main():
 
     meta_path = os.path.join(run_dir, "meta.json")
     if os.path.exists(meta_path):
-        meta = json.load(open(meta_path, encoding="utf-8"))
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
     else:
         meta = {
             "run_id": run_id,
@@ -443,17 +470,15 @@ def main():
 
     print(f"level1 ({meta['mode']}): run_id={run_id}, tip_at_start={meta['tip_at_start']['number']}", flush=True)
 
-    locks_dict, enum_h_lo, enum_h_hi = enumerate_prefixes(prefixes, run_dir, args.workers)
-    tip_after_enum = tip()
-
-    # Check census DAO default locks too (in case a DAO lock changed between census.py and enumeration)
-    census_dao_path = os.path.join(args.cache_dir, "dao_secp_capacity.json")
-    census_dao_caps = json.load(open(census_dao_path, encoding="utf-8")) if (not is_partial and os.path.exists(census_dao_path)) else {}
+    locks_dict, enum_h_lo, enum_h_hi, did_enum_work = enumerate_prefixes(prefixes, run_dir, args.workers)
+    if did_enum_work or "tip_at_enumeration_end" not in meta:
+        tip_after_enum = tip()
+        meta["tip_at_enumeration_end"] = tip_after_enum
+        write_json(meta_path, meta)
+    else:
+        tip_after_enum = meta["tip_at_enumeration_end"]
 
     all_lock_args = list(locks_dict.keys())
-    if census_dao_caps:
-        all_lock_args.extend(census_dao_caps.keys())
-
     exposure = check_exposure_all(all_lock_args, run_dir, args.workers)
     tip_at_end = tip()
 
@@ -484,7 +509,8 @@ def main():
     census_path = os.path.join(args.out_dir, "census.json")
     reconciliation = None
     if not is_partial and os.path.exists(census_path):
-        census = json.load(open(census_path, encoding="utf-8"))
+        with open(census_path, encoding="utf-8") as f:
+            census = json.load(f)
         c_tot = census["secp256k1_blake160_total_ckb"]
         e_tot = total_summary["capacity_ckb"]
         reconciliation = {

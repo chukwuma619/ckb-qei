@@ -1,88 +1,88 @@
 {
   "balance_tiers": [
     {
-      "capacity_ckb": "11555209.17785365",
-      "cells": "85965",
-      "exposed_capacity_ckb": "5879994.94374724",
-      "exposed_locks": "54458",
-      "exposed_share": "0.5088609693900352",
+      "capacity_ckb": 11555209.17785365,
+      "cells": 85965,
+      "exposed_capacity_ckb": 5879994.94374724,
+      "exposed_locks": 54458,
+      "exposed_share": 0.5088609693900352,
       "lock_balance_tier_ckb": "<1,000",
-      "locks": "78460",
-      "not_exposed_locks": "24002",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 78460,
+      "not_exposed_locks": 24002,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "48513566.52203264",
-      "cells": "30134",
-      "exposed_capacity_ckb": "10454265.8059115",
-      "exposed_locks": "2836",
-      "exposed_share": "0.21549159452467076",
+      "capacity_ckb": 48513566.52203264,
+      "cells": 30134,
+      "exposed_capacity_ckb": 10454265.8059115,
+      "exposed_locks": 2836,
+      "exposed_share": 0.21549159452467076,
       "lock_balance_tier_ckb": "1,000-10,000",
-      "locks": "12812",
-      "not_exposed_locks": "9975",
-      "undetermined_capacity_ckb": "1249.98998",
-      "undetermined_locks": "1"
+      "locks": 12812,
+      "not_exposed_locks": 9975,
+      "undetermined_capacity_ckb": 1249.98998,
+      "undetermined_locks": 1
     },
     {
-      "capacity_ckb": "422145820.00372976",
-      "cells": "83625",
-      "exposed_capacity_ckb": "82377857.12715438",
-      "exposed_locks": "2304",
-      "exposed_share": "0.19514076232337574",
+      "capacity_ckb": 422145820.00372976,
+      "cells": 83625,
+      "exposed_capacity_ckb": 82377857.12715438,
+      "exposed_locks": 2304,
+      "exposed_share": 0.19514076232337574,
       "lock_balance_tier_ckb": "10,000-100,000",
-      "locks": "12179",
-      "not_exposed_locks": "9875",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 12179,
+      "not_exposed_locks": 9875,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "1741028391.859449",
-      "cells": "166225",
-      "exposed_capacity_ckb": "463438107.92512304",
-      "exposed_locks": "1481",
-      "exposed_share": "0.26618641608145344",
+      "capacity_ckb": 1741028391.859449,
+      "cells": 166225,
+      "exposed_capacity_ckb": 463438107.92512304,
+      "exposed_locks": 1481,
+      "exposed_share": 0.26618641608145344,
       "lock_balance_tier_ckb": "100,000-1,000,000",
-      "locks": "6243",
-      "not_exposed_locks": "4762",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 6243,
+      "not_exposed_locks": 4762,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "3445219621.834781",
-      "cells": "109400",
-      "exposed_capacity_ckb": "1138825271.1914244",
-      "exposed_locks": "451",
-      "exposed_share": "0.3305523003450599",
+      "capacity_ckb": 3445219621.834781,
+      "cells": 109400,
+      "exposed_capacity_ckb": 1138825271.1914244,
+      "exposed_locks": 451,
+      "exposed_share": 0.3305523003450599,
       "lock_balance_tier_ckb": "1,000,000-10,000,000",
-      "locks": "1295",
-      "not_exposed_locks": "844",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 1295,
+      "not_exposed_locks": 844,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "6953147187.396042",
-      "cells": "206647",
-      "exposed_capacity_ckb": "2707426138.180058",
-      "exposed_locks": "89",
-      "exposed_share": "0.3893813930888454",
+      "capacity_ckb": 6953147187.396042,
+      "cells": 206647,
+      "exposed_capacity_ckb": 2707426138.180058,
+      "exposed_locks": 89,
+      "exposed_share": 0.3893813930888454,
       "lock_balance_tier_ckb": "10,000,000-100,000,000",
-      "locks": "280",
-      "not_exposed_locks": "191",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 280,
+      "not_exposed_locks": 191,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "34419452959.83545",
-      "cells": "168426",
-      "exposed_capacity_ckb": "28487977410.765263",
-      "exposed_locks": "29",
-      "exposed_share": "0.8276708361404898",
+      "capacity_ckb": 34419452959.83545,
+      "cells": 168426,
+      "exposed_capacity_ckb": 28487977410.765263,
+      "exposed_locks": 29,
+      "exposed_share": 0.8276708361404898,
       "lock_balance_tier_ckb": ">=100,000,000",
-      "locks": "41",
-      "not_exposed_locks": "12",
-      "undetermined_capacity_ckb": "0.0",
-      "undetermined_locks": "0"
+      "locks": 41,
+      "not_exposed_locks": 12,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
     }
   ],
   "block_height_range": [
@@ -132,59 +132,59 @@
   },
   "dao_by_lock": [
     {
-      "capacity_ckb": "8753182699.585745",
-      "cells": "19039",
-      "deposit_ckb": "7901169912.120827",
-      "distinct_locks": "16697",
+      "capacity_ckb": 8753182699.585745,
+      "cells": 19039,
+      "deposit_ckb": 7901169912.120827,
+      "distinct_locks": 16697,
       "lock": "secp256k1_blake160",
-      "withdrawing_ckb": "852012787.464918"
+      "withdrawing_ckb": 852012787.464918
     },
     {
-      "capacity_ckb": "253789908.1356033",
-      "cells": "59",
-      "deposit_ckb": "253751908.1356033",
-      "distinct_locks": "10",
+      "capacity_ckb": 253789908.1356033,
+      "cells": 59,
+      "deposit_ckb": 253751908.1356033,
+      "distinct_locks": 10,
       "lock": "sphincs_plus",
-      "withdrawing_ckb": "38000.0"
+      "withdrawing_ckb": 38000.0
     },
     {
-      "capacity_ckb": "171630298.00911048",
-      "cells": "2595",
-      "deposit_ckb": "157360892.382909",
-      "distinct_locks": "1087",
+      "capacity_ckb": 171630298.00911048,
+      "cells": 2595,
+      "deposit_ckb": 157360892.382909,
+      "distinct_locks": 1087,
       "lock": "pw_lock",
-      "withdrawing_ckb": "14269405.62620149"
+      "withdrawing_ckb": 14269405.62620149
     },
     {
-      "capacity_ckb": "167566674.99055803",
-      "cells": "282",
-      "deposit_ckb": "164833283.34073818",
-      "distinct_locks": "137",
+      "capacity_ckb": 167566674.99055803,
+      "cells": 282,
+      "deposit_ckb": 164833283.34073818,
+      "distinct_locks": 137,
       "lock": "joyid",
-      "withdrawing_ckb": "2733391.64981987"
+      "withdrawing_ckb": 2733391.64981987
     },
     {
-      "capacity_ckb": "48056811.92740697",
-      "cells": "137",
-      "deposit_ckb": "43461397.98367172",
-      "distinct_locks": "90",
+      "capacity_ckb": 48056811.92740697,
+      "cells": 137,
+      "deposit_ckb": 43461397.98367172,
+      "distinct_locks": 90,
       "lock": "omnilock",
-      "withdrawing_ckb": "4595413.94373525"
+      "withdrawing_ckb": 4595413.94373525
     },
     {
-      "capacity_ckb": "3390677.96912796",
-      "cells": "214",
-      "deposit_ckb": "3158098.46286432",
-      "distinct_locks": "2",
+      "capacity_ckb": 3390677.96912796,
+      "cells": 214,
+      "deposit_ckb": 3158098.46286432,
+      "distinct_locks": 2,
       "lock": "other",
-      "withdrawing_ckb": "232579.50626364"
+      "withdrawing_ckb": 232579.50626364
     }
   ],
   "definition": {
     "exposed": "Public key has been published on-chain (the exact default lock has consumed at least one cell in a committed transaction). Lower bound; does not mean stolen, at risk today, or breakable with any computer that exists now.",
     "not_exposed": "No committed spend of this exact lock is visible on CKB. Does not prove the key was never shared elsewhere."
   },
-  "generated_utc": "2026-12-26T17:15:03+00:00",
+  "generated_utc": "2026-12-26T17:41:29+00:00",
   "level1_full_count": {
     "comparison_with_preview_20261217": {
       "delta_share_vs_preview_estimate": -0.02753964650361107,
@@ -320,28 +320,28 @@
   "status": "final_full_count",
   "stratum_a_bands": [
     {
-      "capacity_ckb": "2824611512.6260505",
-      "exposed_capacity_ckb": "698764126.8780564",
-      "exposed_locks": "237",
+      "capacity_ckb": 2824611512.6260505,
+      "exposed_capacity_ckb": 698764126.8780564,
+      "exposed_locks": 237,
       "lock_balance_band_ckb": "1,000,000-10,000,000",
-      "locks": "985",
-      "undetermined_locks": "0"
+      "locks": 985,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "6541281437.977656",
-      "exposed_capacity_ckb": "2374410406.8656964",
-      "exposed_locks": "81",
+      "capacity_ckb": 6541281437.977656,
+      "exposed_capacity_ckb": 2374410406.8656964,
+      "exposed_locks": 81,
       "lock_balance_band_ckb": "10,000,000-100,000,000",
-      "locks": "268",
-      "undetermined_locks": "0"
+      "locks": 268,
+      "undetermined_locks": 0
     },
     {
-      "capacity_ckb": "33461522646.241447",
-      "exposed_capacity_ckb": "27530058197.17126",
-      "exposed_locks": "26",
+      "capacity_ckb": 33461522646.241447,
+      "exposed_capacity_ckb": 27530058197.17126,
+      "exposed_locks": 26,
       "lock_balance_band_ckb": ">=100,000,000",
-      "locks": "38",
-      "undetermined_locks": "0"
+      "locks": 38,
+      "undetermined_locks": 0
     }
   ],
   "validation": {

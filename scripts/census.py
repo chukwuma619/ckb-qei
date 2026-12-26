@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from qei.common import (
+    LOCK_CANONICAL_HASH_TYPES,
     LOCK_NAMES,
     NERVOS_DAO,
     RPC_URL,
@@ -27,6 +28,8 @@ from qei.common import (
     tip,
     write_json,
 )
+
+DAO_CSV_FIELDS = ["lock", "cells", "distinct_locks", "capacity_ckb", "deposit_ckb", "withdrawing_ckb"]
 
 
 def circulating_supply():
@@ -93,14 +96,15 @@ def main():
     for c in cells:
         l = c["output"]["lock"]
         name = LOCK_NAMES.get(l["code_hash"], "other")
-        if name != "other" and l["hash_type"] != "type":
+        canonical_ht = LOCK_CANONICAL_HASH_TYPES.get(name, "type")
+        if name != "other" and l["hash_type"] != canonical_ht:
             name += "_" + l["hash_type"]
         cap = int(c["output"]["capacity"], 16)
         is_deposit = c["output_data"] == "0x0000000000000000"
         d = by[name]
         d["cells"] += 1
         d["capacity_shannons"] += cap
-        d["locks"].add(l["args"])
+        d["locks"].add((l["code_hash"], l["hash_type"], l["args"]))
         d["deposit_shannons" if is_deposit else "withdrawing_shannons"] += cap
         if l["code_hash"] == SECP256K1_BLAKE160[0] and l["hash_type"] == "type":
             dao_secp[l["args"]] += cap
@@ -126,14 +130,14 @@ def main():
 
     dao_csv_path = os.path.join(args.out_dir, "dao_by_lock.csv")
     with open(dao_csv_path + ".tmp", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=DAO_CSV_FIELDS)
         w.writeheader()
         w.writerows(rows)
     os.replace(dao_csv_path + ".tmp", dao_csv_path)
 
-    dao_total = sum(r["capacity_ckb"] for r in rows)
-    dao_deposit = sum(r["deposit_ckb"] for r in rows)
-    dao_withdrawing = sum(r["withdrawing_ckb"] for r in rows)
+    dao_total = sum(d["capacity_shannons"] for d in by.values()) / SHANNONS
+    dao_deposit = sum(d["deposit_shannons"] for d in by.values()) / SHANNONS
+    dao_withdrawing = sum(d["withdrawing_shannons"] for d in by.values()) / SHANNONS
     sph_dao = next((r["capacity_ckb"] for r in rows if r["lock"] == "sphincs_plus"), 0.0)
     sph_dao_cells = next((r["cells"] for r in rows if r["lock"] == "sphincs_plus"), 0)
     sph_dao_locks = next((r["distinct_locks"] for r in rows if r["lock"] == "sphincs_plus"), 0)
@@ -176,7 +180,7 @@ def main():
     write_json(os.path.join(args.out_dir, "census.json"), out)
 
     # Private per-lock DAO working files (never published)
-    write_json(os.path.join(args.cache_dir, "dao_secp_args.json"), sorted(by["secp256k1_blake160"]["locks"]))
+    write_json(os.path.join(args.cache_dir, "dao_secp_args.json"), sorted(dao_secp.keys()))
     write_json(os.path.join(args.cache_dir, "dao_secp_capacity.json"), dict(dao_secp))
     write_json(
         os.path.join(args.cache_dir, "dao_secp_phases.json"),
