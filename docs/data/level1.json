@@ -21,7 +21,21 @@
       21281423
     ],
     "within_preview_assumption_free_bounds": true,
-    "within_preview_bootstrap_95": false
+    "within_preview_bootstrap_95": false,
+    "preview_delta_explanation": {
+      "large_cell_preview_exposed_share": 0.744641104578648,
+      "large_cell_full_count_exposed_share": 0.7145710826681163,
+      "large_cell_exposed_delta_ckb": -1288668084.651474,
+      "small_cell_preview_bootstrap_95": [
+        0.2909919170745502,
+        0.7320285338271733
+      ],
+      "small_cell_delta_share": 0.0000945139334514,
+      "post_preview_single_consolidation_ckb": 1260560077.3225954,
+      "post_preview_single_consolidation_share_of_default_lock": 0.026797015284066944,
+      "counterfactual_full_count_share_excluding_consolidation": 0.7261090018378296,
+      "summary": "The 2.75 percentage-point drop from the 17 Dec preview (72.69%) to the 26 Dec full count (69.93%) is real on-chain movement between the two snapshots, not a sampling error or scanner bug. Small cells (< 1M CKB) were the only part sampled in the preview, and the sample estimate (54.41%) matched the full count (54.42%) to 0.01 percentage points. The whole gap came from large cells (>= 1M CKB), where exposed CKB fell by 1.29B CKB (from 74.46% to 71.46%). About two hours after the 17 Dec preview, a single 8-input consolidation moved 1.26B CKB (about 2.68% of default-lock supply) from a previously spent default lock to a fresh, never-spent default lock. Without that one transaction, the 26 Dec full count would be 72.61% (-0.08 pp from the preview, right inside its 70.44%–74.35% bootstrap interval). The preview bootstrap interval only measured small-cell sampling variance at the 17 Dec height while holding large cells fixed, so it couldn't account for large holders moving funds later."
+    }
   },
   "enumeration_prefix_heights": [
     21360485,
@@ -43,11 +57,11 @@
     "not_exposed_capacity_ckb": 6534133463.654277,
     "not_exposed_locks": 14529,
     "note": "Full count of default-lock locks holding Nervos DAO cells, no sampling. A deposit can be funded by someone else's inputs, so a lock can hold DAO cells without ever having spent; 'exposed' means the same lock has consumed some cell at some point.",
-    "undetermined_capacity_ckb": 0.0,
+    "undetermined_capacity_ckb": 0,
     "undetermined_locks": 0,
     "withdrawing_capacity_ckb": 852012787.464918,
     "withdrawing_exposed_capacity_ckb": 852012787.464918,
-    "withdrawing_exposed_share": 1.0
+    "withdrawing_exposed_share": 1
   },
   "prefixes_enumerated": 257,
   "reconciliation_with_census": {
@@ -57,7 +71,7 @@
     ],
     "census_total_ckb": 47041050485.80084,
     "diff_ckb": 12270.828491210938,
-    "diff_share": 2.608536238984467e-07,
+    "diff_share": 2.608536238984467e-7,
     "enumerated_total_ckb": 47041062756.62933,
     "enumeration_heights": [
       21360485,
@@ -82,7 +96,7 @@
     "not_exposed_locks": 947,
     "top20_exposed": 15,
     "top20_locks_share": 0.7274133683561375,
-    "undetermined_capacity_ckb": 0.0,
+    "undetermined_capacity_ckb": 0,
     "undetermined_locks": 0
   },
   "stratum_b_small_cells": {

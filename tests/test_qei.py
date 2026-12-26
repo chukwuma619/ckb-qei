@@ -216,6 +216,7 @@ class TestQei(unittest.TestCase):
         exp_set = set()
         with (
             mock.patch.object(validate, "rpc_tx_hashes", return_value=(rpc_set, False)),
+            mock.patch.object(validate, "explorer_tx_spends_addr", return_value=None),
             mock.patch.object(validate, "tx_spends_lock", return_value=False),
         ):
             res = validate.compare_tx_counts(args_hex, "not_exposed", exp_total=0, exp_hashes=exp_set)
@@ -464,6 +465,42 @@ class TestQei(unittest.TestCase):
             self.assertIn("301 checks", page)
             self.assertIn("stratum_a_bands.csv", page)
 
+            # Non-follow-up branch must also reflect dynamic counts (no hardcoded 100/3%/3.62%/1.22%/off by 1)
+            val_nofu = {
+                "seed": 99,
+                "target_n_per_class_and_label": 50,
+                "total_checks_planned": 300,
+                "tip_at_start": {"number": 21300500, "hash": "0x0"},
+                "tip_at_end": {"number": 21300600, "hash": "0x0"},
+                "by_class": {
+                    c: {
+                        "exposed": validate.summarize_stratum_outcomes({"pass": 50}),
+                        "not_exposed": validate.summarize_stratum_outcomes({"pass": 49, "fail_spend_found": 1}),
+                    }
+                    for c in validate.CLASSES
+                },
+                "overall": {
+                    "exposed": validate.summarize_stratum_outcomes({"pass": 148, "inconclusive_no_input_in_window": 2}),
+                    "not_exposed": validate.summarize_stratum_outcomes({"pass": 149, "fail_spend_found": 1}),
+                    "tx_count_comparison": {"exact_match": 299, "exact_tx_set_explorer_meta_diff": 1},
+                },
+                "undetermined_locks_by_class": {c: 0 for c in validate.CLASSES},
+            }
+            with open(os.path.join(dd, "validation.json"), "w", encoding="utf-8") as f:
+                json.dump(val_nofu, f)
+            build_report.build_all(dd, td, allow_non_final=False)
+            with open(os.path.join(td, "TALK_POST_DRAFT.md"), encoding="utf-8") as f:
+                draft_nofu = f.read()
+            self.assertNotIn("100 checked locks", draft_nofu)
+            self.assertNotIn("about 3%", draft_nofu)
+            self.assertNotIn("3.62%", draft_nofu)
+            self.assertNotIn("1.22%", draft_nofu)
+            self.assertNotIn("off by 1", draft_nofu)
+            self.assertNotIn("Every check reached a conclusive result", draft_nofu)
+            self.assertIn("up to 50 checked locks", draft_nofu)
+            self.assertIn("2 inconclusive, 1 failure", draft_nofu)
+            self.assertIn("pagination counter differed", draft_nofu)
+
     def test_check_exposure_all_saves_out_of_order(self):
         import time as _time
         with tempfile.TemporaryDirectory() as td:
@@ -499,6 +536,85 @@ class TestQei(unittest.TestCase):
             addr,
             "ckb1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqdnnw7qkdnnclfkg59uzn8umtfd2kwxceqxwquc4",
         )
+
+
+    def test_rpc_tx_hashes_groups_by_transaction(self):
+        seen_params = []
+
+        def fake_rpc(method, params, timeout=60, tries=6):
+            seen_params.append((method, params))
+            return {"objects": [{"tx_hash": "0xaa"}, {"tx_hash": "0xbb"}], "last_cursor": "0x"}
+
+        with mock.patch.object(common, "rpc", side_effect=fake_rpc):
+            hashes, trunc = common.rpc_tx_hashes(script(SECP256K1_BLAKE160, "0x" + "11" * 20))
+        self.assertFalse(trunc)
+        self.assertEqual(hashes, {"0xaa", "0xbb"})
+        self.assertTrue(seen_params[0][1][0].get("group_by_transaction"))
+
+    def test_compare_tx_counts_meta_off_by_one_same_set(self):
+        with mock.patch.object(validate, "rpc_tx_hashes", return_value=({"0x1", "0x2"}, False)):
+            res = validate.compare_tx_counts("0x" + "22" * 20, "not_exposed", exp_total=3, exp_hashes={"0x1", "0x2"})
+        self.assertEqual(res, "exact_tx_set_explorer_meta_diff")
+
+    def test_not_exposed_over_1000_exits_page1_with_none_hashes(self):
+        args_hex = "0x" + "55" * 20
+        page_data = {
+            "data": [{"attributes": {"transaction_hash": "0x" + "c1" * 32, "block_number": 100, "display_inputs": [], "display_inputs_count": 1}}],
+            "meta": {"total": 1500, "total_pages": 15},
+        }
+        with (
+            mock.patch.object(validate, "explorer_get", return_value=page_data) as m_get,
+            mock.patch.object(validate.time, "sleep"),
+        ):
+            outcome, total, exp_hashes = validate.check_not_exposed_and_explorer_txs(args_hex)
+        self.assertEqual(m_get.call_count, 1)
+        self.assertEqual(outcome, "inconclusive_too_many_txs")
+        self.assertEqual(total, 1500)
+        self.assertIsNone(exp_hashes)
+
+    def test_explorer_tx_spends_addr_detects_truncation_without_expected_arg(self):
+        addr = "ckb1qtest"
+        truncated = {"data": {"attributes": {"display_inputs": [{"address_hash": "other"}], "display_inputs_count": 5}}}
+        complete_false = {"data": {"attributes": {"display_inputs": [{"address_hash": "other"}], "display_inputs_count": 1}}}
+        complete_true = {"data": {"attributes": {"display_inputs": [{"address_hash": addr}], "display_inputs_count": 1}}}
+        with mock.patch.object(validate.time, "sleep"):
+            with mock.patch.object(validate, "explorer_get", return_value=truncated):
+                self.assertIsNone(validate.explorer_tx_spends_addr("0x" + "01" * 32, addr))
+            with mock.patch.object(validate, "explorer_get", return_value=complete_false):
+                self.assertFalse(validate.explorer_tx_spends_addr("0x" + "01" * 32, addr))
+            with mock.patch.object(validate, "explorer_get", return_value=complete_true):
+                self.assertTrue(validate.explorer_tx_spends_addr("0x" + "01" * 32, addr))
+
+    def test_not_exposed_need_full_resolution(self):
+        args_hex = "0x" + "66" * 20
+        page_data = {
+            "data": [
+                {
+                    "attributes": {
+                        "transaction_hash": "0x" + "d1" * 32,
+                        "block_number": 100,
+                        "display_inputs": [],
+                        "display_inputs_count": 3,
+                    }
+                }
+            ],
+            "meta": {"total": 1, "total_pages": 1},
+        }
+        with (
+            mock.patch.object(validate, "explorer_get", return_value=page_data),
+            mock.patch.object(validate.time, "sleep"),
+        ):
+            with mock.patch.object(validate, "explorer_tx_spends_addr", return_value=False):
+                outcome, total, exp_hashes = validate.check_not_exposed_and_explorer_txs(args_hex)
+            self.assertEqual(outcome, "pass")
+            self.assertEqual(total, 1)
+            self.assertEqual(exp_hashes, {"0x" + "d1" * 32})
+
+            with mock.patch.object(validate, "explorer_tx_spends_addr", return_value=True):
+                outcome2, total2, exp_hashes2 = validate.check_not_exposed_and_explorer_txs(args_hex)
+            self.assertEqual(outcome2, "fail_spend_found")
+            self.assertEqual(total2, 1)
+            self.assertIsNone(exp_hashes2)
 
 
 if __name__ == "__main__":

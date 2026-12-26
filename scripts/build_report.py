@@ -102,6 +102,7 @@ def svg_horizontal_bars(items, title, width=680, bar_h=24, gap=10):
 
 TX_CMP_LABELS = {
     "exact_match": "Explorer and RPC transaction counts matched",
+    "exact_tx_set_explorer_meta_diff": "Explorer's pagination counter differed from the RPC count, but enumerating both ends confirmed the exact same transaction set",
     "rpc_capped_high_tx_address": "not compared because the RPC indexer listing hit its page cap for a high-activity address",
     "diff_partially_unresolved_raw": "counts differed and the difference could not be fully resolved from raw transactions",
     "diff_count_high_tx_unenumerated": "counts differed and the Explorer list was too long to enumerate",
@@ -358,6 +359,14 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
             f"For small cells (< 1M CKB), the preview sample share was {fmt_pct(prev_cmp['preview_stratum_b_sample_exposed_share'])} "
             f"versus {fmt_pct(prev_cmp['full_count_stratum_b_exposed_share'])} in the full count."
         )
+        delta_exp = prev_cmp.get("preview_delta_explanation")
+        if delta_exp and delta_exp.get("summary"):
+            heading = (
+                "Why the full count is outside the 17 Dec bootstrap interval:"
+                if not prev_cmp.get("within_preview_bootstrap_95")
+                else "Notes on the preview comparison:"
+            )
+            prev_md += f"\n\n**{heading}** " + delta_exp["summary"]
     else:
         prev_md = "Preview comparison not available for this run."
 
@@ -501,6 +510,17 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
     )
 
     total_checks_display = validation.get("total_checks_including_supplements") or validation.get("total_checks_planned")
+    def _md_para_html(p):
+        p = p.strip()
+        if p.startswith("**"):
+            end = p.find("**", 2)
+            if end != -1:
+                head = html.escape(strip_md(p[2:end]))
+                rest = html.escape(strip_md(p[end + 2 :]))
+                return f"<p><strong>{head}</strong>{rest}</p>"
+        return f"<p>{html.escape(strip_md(p))}</p>"
+
+    prev_html = "".join(_md_para_html(p) for p in prev_md.split("\n\n") if p.strip())
     index_html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -552,7 +572,7 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
     <table><thead><tr><th>Lock Balance Tier (CKB)</th><th class="num">Locks</th><th class="num">Exposed Locks</th><th class="num">Undetermined</th><th class="num">Total CKB</th><th class="num">Exposed CKB</th><th class="num">Exposed Share</th></tr></thead><tbody>{tier_html_rows}</tbody></table>
     <p style="font-size:0.86rem;color:#475569;margin-top:10px;">Large cells (&ge; 1M CKB): {fmt_pct(sa["exposed_share"])} exposed ({fmt_ckb(sa["exposed_capacity_ckb"])} / {fmt_ckb(sa["capacity_ckb"])} CKB; {fmt_int(sa["exposed_locks"])}/{fmt_int(sa["locks"])} locks). Small cells (&lt; 1M CKB): {fmt_pct(sb["exposed_share"])} exposed ({fmt_ckb(sb["exposed_capacity_ckb"])} / {fmt_ckb(sb["capacity_ckb"])} CKB; {fmt_int(sb["exposed_locks"])}/{fmt_int(sb["locks"])} locks).</p>
   </div>
-  <div class="panel"><h3>Comparison with 17 Dec 2026 Preview &amp; Census Reconciliation</h3><p>{html.escape(strip_md(prev_md))}</p><p>{html.escape(strip_md(recon_md))}</p><p><strong>DAO deposit cross-check:</strong> {html.escape(strip_md(dao_xcheck_md))}</p></div>
+  <div class="panel"><h3>Comparison with 17 Dec 2026 Preview &amp; Census Reconciliation</h3>{prev_html}<p>{html.escape(strip_md(recon_md))}</p><p><strong>DAO deposit cross-check:</strong> {html.escape(strip_md(dao_xcheck_md))}</p></div>
   <h2>2. Nervos DAO by Lock Family and Phase</h2>
   <div class="panel">{dao_svg}</div>
   <div class="panel"><table><thead><tr><th>Lock Family</th><th class="num">Cells</th><th class="num">Distinct Locks</th><th class="num">Total CKB</th><th class="num">Deposited CKB</th><th class="num">Withdrawing CKB</th></tr></thead><tbody>{dao_html_rows}</tbody></table></div>
@@ -645,13 +665,72 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
             f"The per-group numbers, including the original inconclusive results, are in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
         )
     else:
+        tot_inc = ov.get("exposed", {}).get("inconclusive_or_skipped", 0) + ov.get("not_exposed", {}).get("inconclusive_or_skipped", 0)
+        tot_conc = tot_exp_conc + tot_nexp_conc
+        tx_exact = tx_cmp.get("exact_match", 0)
+        tx_meta_diff = tx_cmp.get("exact_tx_set_explorer_meta_diff", 0)
+        if tx_meta_diff and tx_exact + tx_meta_diff == tx_total:
+            tx_sentence = (
+                f"Explorer and RPC transaction counts matched exactly for {fmt_int(tx_exact)} of the {fmt_int(tx_total)} checks; "
+                f"for the remaining {fmt_int(tx_meta_diff)}, Explorer's pagination counter differed from the RPC count, "
+                f"but listing transactions from both ends confirmed the exact same transaction set."
+            )
+        elif tx_cmp:
+            tx_sentence = f"Explorer vs RPC transaction counts: {describe_tx_cmp(tx_cmp)}."
+        else:
+            tx_sentence = "Explorer vs RPC transaction-count comparison was not available."
+        if tot_inc == 0:
+            conc_sentence = f"Every check reached a conclusive result ({fmt_int(tot_inc)} inconclusive, {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}):"
+        else:
+            conc_sentence = f"{fmt_int(tot_conc)} checks reached a conclusive result ({fmt_int(tot_inc)} inconclusive, {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}):"
+        group_stats = [
+            validation.get("by_class", {}).get(c, {}).get(l, {})
+            for c in ("large_cells", "small_cells", "dao")
+            for l in ("exposed", "not_exposed")
+        ]
+        group_conc = [g.get("conclusive_n", 0) for g in group_stats if g]
+        min_group_conc = min(group_conc) if group_conc else 0
+        if tot_failed == 0 and min_group_conc > 0:
+            cp_uppers = [
+                g.get("error_interval", {}).get("clopper_pearson_95", [None, None])[1]
+                for g in group_stats
+                if g.get("error_interval", {}).get("clopper_pearson_95", [None, None])[1] is not None
+            ]
+            r3_uppers = [
+                g.get("error_interval", {}).get("rule_of_three_95_upper")
+                for g in group_stats
+                if g.get("error_interval", {}).get("rule_of_three_95_upper") is not None
+            ]
+            worst_cp = max(cp_uppers) if cp_uppers else None
+            worst_r3 = max(r3_uppers) if r3_uppers else (3.0 / min_group_conc)
+            ov_cp_vals = [
+                ov.get(l, {}).get("error_interval", {}).get("clopper_pearson_95", [None, None])[1]
+                for l in ("exposed", "not_exposed")
+                if ov.get(l, {}).get("error_interval", {}).get("clopper_pearson_95", [None, None])[1] is not None
+            ]
+            ov_conc_vals = [ov.get(l, {}).get("conclusive_n", 0) for l in ("exposed", "not_exposed")]
+            ov_note = ""
+            if ov_cp_vals and len(set(ov_conc_vals)) == 1:
+                ov_note = f"; overall 0.00%–{fmt_pct(max(ov_cp_vals), 2)} across {fmt_int(ov_conc_vals[0])} checks per label"
+            elif ov_cp_vals:
+                ov_note = f"; overall upper bound {fmt_pct(max(ov_cp_vals), 2)}"
+            cp_part = f" (exact Clopper-Pearson 0.00%–{fmt_pct(worst_cp, 2)}{ov_note})" if worst_cp is not None else ""
+            bound_sentence = (
+                f"With 0 failures in at least {fmt_int(min_group_conc)} conclusive checks per group, "
+                f"the 95% rule-of-three upper bound on the misclassification rate in each group is about {fmt_pct(worst_r3, 2)}{cp_part}."
+            )
+        else:
+            bound_sentence = f"Per-group 95% Clopper-Pearson misclassification intervals are reported in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
         val_text = (
-            f"{fmt_int(planned)} sampled locks were checked across the three classes and both labels (seed {validation['seed']}). "
-            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} conclusive exposed checks passed, and "
-            f"{fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} conclusive not-exposed checks passed, "
-            f"with {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}."
+            f"The methodology calls for up to {fmt_int(target)} checked locks in each of six groups: large cells, small cells, and default-lock DAO, each split into exposed and not exposed "
+            f"({fmt_int(planned)} checks total, seed {validation['seed']}). "
+            f"{conc_sentence} "
+            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} exposed checks passed secp256k1 signature recovery on a raw spending transaction, and "
+            f"{fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} not-exposed checks passed the independent CKB Explorer check "
+            f"(resolving truncated input lists through Explorer's full transaction endpoint). "
+            f"{bound_sentence} "
+            f"{tx_sentence} Per-group numbers are in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
         )
-
     undet_n = tot["undetermined_locks"]
     undet_word = "lock" if undet_n == 1 else "locks"
     if dao_xcheck is None:

@@ -242,9 +242,10 @@ def lock_has_spent(lock, max_pages=40, max_seconds=120.0):
     return None
 
 
-def rpc_tx_hashes(lock, max_pages=40, page_size=1000, timeout=60, tries=6):
-    """Return (set_of_unique_tx_hashes, truncated_bool) from RPC indexer get_transactions (exact lock)."""
+def rpc_tx_hashes(lock, max_pages=200, page_size=1000, timeout=60, tries=6):
+    """Return (set_of_unique_tx_hashes, truncated_bool) from RPC indexer get_transactions (exact lock, grouped by tx)."""
     sk = search_key(lock, "lock", "exact")
+    sk["group_by_transaction"] = True
     cur = None
     tx_hashes = set()
     for _ in range(max_pages):

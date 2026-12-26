@@ -1,6 +1,6 @@
 # CKB Quantum Exposure Index — Report
 
-Snapshot window: CKB mainnet blocks **21,360,480** to **21,361,864** (generated `2026-12-26T17:41:29+00:00`, public RPC `https://mainnet.ckb.dev/`).
+Snapshot window: CKB mainnet blocks **21,360,480** to **21,362,259** (generated `2026-12-26T18:26:01+00:00`, public RPC `https://mainnet.ckb.dev/`).
 
 **What "exposed" means in this report:** a lock is labelled *exposed* if at least one committed transaction on CKB mainnet has consumed a cell under that exact lock, which publishes its compressed secp256k1 public key recoverably in the witness. **Exposed means public key published on-chain. It does not mean stolen, at risk today, or breakable with any computer that exists now.** All observations come first; the conditional quantum interpretation is kept in a separate section below.
 
@@ -31,6 +31,8 @@ Census capacity total (blocks 21,360,480–21,360,482): **47,041,050,485.80 CKB*
 
 The 17 Dec 2026 preview (blocks 21,281,331–21,281,423) estimated **72.69%** (34.16B CKB) with a 95% bootstrap interval of **70.44%–74.35%** (assumption-free bounds 67.86%–76.73%). This full count measures **69.93%** (32.90B CKB), which falls **outside** the preview bootstrap interval (delta: -2.75 percentage points). For small cells (< 1M CKB), the preview sample share was 54.41% versus 54.42% in the full count.
 
+**Why the full count is outside the 17 Dec bootstrap interval:** The 2.75 percentage-point drop from the 17 Dec preview (72.69%) to the 26 Dec full count (69.93%) is real on-chain movement between the two snapshots, not a sampling error or scanner bug. Small cells (< 1M CKB) were the only part sampled in the preview, and the sample estimate (54.41%) matched the full count (54.42%) to 0.01 percentage points. The whole gap came from large cells (>= 1M CKB), where exposed CKB fell by 1.29B CKB (from 74.46% to 71.46%). About two hours after the 17 Dec preview, a single 8-input consolidation moved 1.26B CKB (about 2.68% of default-lock supply) from a previously spent default lock to a fresh, never-spent default lock. Without that one transaction, the 26 Dec full count would be 72.61% (-0.08 pp from the preview, right inside its 70.44%–74.35% bootstrap interval). The preview bootstrap interval only measured small-cell sampling variance at the 17 Dec height while holding large cells fixed, so it couldn't account for large holders moving funds later.
+
 ### Default-Lock Exposure by Lock Balance Tier (Full Count)
 
 | Lock Balance Tier (CKB) | Locks | Exposed Locks | Undetermined | Total CKB | Exposed CKB | Exposed Share |
@@ -60,23 +62,19 @@ For default-lock Nervos DAO cells specifically: deposited phase is 17.30% expose
 
 ## 2. Classification Validation
 
-Independent checks against raw transactions (sighash-all secp256k1 public-key recovery for *exposed*) and the CKB Explorer API (separate database for *not exposed*), seeded with `seed=20261217` (`data/validation.json`, blocks 21,361,810–21,361,864):
+Independent checks against raw transactions (sighash-all secp256k1 public-key recovery for *exposed*) and the CKB Explorer API (separate database for *not exposed*), seeded with `seed=20261217` (`data/validation.json`, blocks 21,362,245–21,362,259):
 
-| Class | Label & Check | Passed / Conclusive | Failed | Original inconclusive / skipped | Resolved with another transaction | Supplemental checks | Final inconclusive / skipped | 95% Misclassification Interval |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| Large cells (>= 1M CKB) | Exposed (sig recovery) | 100/100 | 0 | 1 | 1 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
-| Large cells (>= 1M CKB) | Not exposed (Explorer) | 100/100 | 0 | 2 | 0 | 2 | 2 | [0.00%, 3.62%] (rule of three <= 3.00%) |
-| Small cells (< 1M CKB) | Exposed (sig recovery) | 100/100 | 0 | 0 | 0 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
-| Small cells (< 1M CKB) | Not exposed (Explorer) | 100/100 | 0 | 1 | 0 | 1 | 1 | [0.00%, 3.62%] (rule of three <= 3.00%) |
-| Nervos DAO (default lock) | Exposed (sig recovery) | 100/100 | 0 | 1 | 1 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
-| Nervos DAO (default lock) | Not exposed (Explorer) | 100/100 | 0 | 0 | 0 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Class | Label & Check | Passed / Conclusive | Failed | Inconclusive / Skipped | 95% Misclassification Interval |
+|---|---|---:|---:|---:|---|
+| Large cells (>= 1M CKB) | Exposed (sig recovery) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Large cells (>= 1M CKB) | Not exposed (Explorer) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Small cells (< 1M CKB) | Exposed (sig recovery) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Small cells (< 1M CKB) | Not exposed (Explorer) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Nervos DAO (default lock) | Exposed (sig recovery) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
+| Nervos DAO (default lock) | Not exposed (Explorer) | 100/100 | 0 | 0 | [0.00%, 3.62%] (rule of three <= 3.00%) |
 
-- **Explorer vs RPC transaction-count comparison:** 600 checks: Explorer and RPC transaction counts matched; 1 check: counts differed and the difference could not be fully resolved from raw transactions; 2 checks: not compared because the RPC indexer listing hit its page cap for a high-activity address.
+- **Explorer vs RPC transaction-count comparison:** 599 checks: Explorer and RPC transaction counts matched; 1 check: Explorer's pagination counter differed from the RPC count, but enumerating both ends confirmed the exact same transaction set.
 - **Cross-run monotonicity:** Not run: no earlier full-count exposure cache was available to compare against. The check runs automatically when an earlier full run exists.
-- The original seeded sample had up to 100 locks in each of the six groups. 5 of those checks did not reach a result: 3 checks were inconclusive because the Explorer showed only part of the input list of some transactions and the raw-transaction lookup gave up on transactions with more than 1,000 inputs; 2 checks were skipped because the spending transaction found had more than 300 inputs. That left 4 groups short of 100 conclusive checks (large cells, exposed: 99; large cells, not exposed: 98; small cells, not exposed: 99; Nervos DAO, exposed: 99).
-- The 2 resolved original checks (Nervos DAO exposed, large cells exposed) were checked via an alternative raw transaction of the same lock. That check passed for 2 of 2.
-- The remaining 3 inconclusive checks were left as inconclusive. To bring every group to at least 100 conclusive checks, supplemental locks were drawn: 2 for large cells not exposed (2 pass); 1 for small cells not exposed (1 pass). Supplemental locks were drawn from the same class/label population, excluding that group's original sample, using the same seeded RNG (seed 20261217) continued after the six original draws, groups in the order large cells, small cells, Nervos DAO, and within each class exposed then not exposed. Each draw was checked with the same functions as the original checks, and drawing continued until the group reached 100 conclusive checks.
-- Sampling note: supplements were only added to groups that fell short, and only because some original checks were inconclusive. So those groups ended up with slightly more than 100 checks, and the choice to add supplements depended on the original outcomes. The supplemental locks themselves were picked at random from the rest of the same group, not by hand. Inconclusive checks have no pass or fail result, so the error intervals only count conclusive checks. The original inconclusive results are kept in the table and in data/validation.json under original_sample.
 - **Undetermined locks (reported separately, never folded in):** large cells = 0, small cells = 1, DAO = 0.
 
 ---

@@ -200,58 +200,134 @@ def check_exposed(args_hex, max_pages=40, page_size=1000, max_large_tx_skips=10)
     return "fail_no_input_found" if exhausted_or_met else "inconclusive_no_input_in_window"
 
 
+def explorer_tx_spends_addr(tx_hash, addr, expected_inputs_count=0):
+    """Check whether tx_hash spends addr using Explorer's /api/v1/transactions/{hash} endpoint,
+    which returns full display_inputs independently of the RPC indexer."""
+    try:
+        time.sleep(EXPLORER_DELAY)
+        d = explorer_get(f"/api/v1/transactions/{tx_hash}", timeout=max(REQ_TIMEOUT, 45), tries=max(REQ_TRIES, 5))
+    except Exception:
+        return None
+    a = d.get("data", {}).get("attributes", {})
+    di = a.get("display_inputs", [])
+    min_expected = max(expected_inputs_count, int(a.get("display_inputs_count", 0)))
+    if min_expected and len(di) < min_expected:
+        return None
+    return any(i.get("address_hash") == addr for i in di)
+
+
+def _explorer_block_number(a):
+    blk_raw = a.get("block_number")
+    if blk_raw is None:
+        return None
+    try:
+        return int(blk_raw, 16) if isinstance(blk_raw, str) and blk_raw.startswith("0x") else int(blk_raw)
+    except (ValueError, TypeError):
+        return None
+
+
 def check_not_exposed_and_explorer_txs(args_hex, snapshot_tip_block=None):
     """Verify a 'not exposed' lock via CKB Explorer API, returning (classification_outcome, explorer_total, explorer_tx_hashes).
+    When Explorer's address_transactions listing truncates display_inputs, resolves full inputs via
+    Explorer's /api/v1/transactions/{hash} endpoint (falling back to raw RPC if needed).
+    When Explorer reports 501..1000 transactions (exceeding its 500-row single-direction page cap),
+    paginates from both time.desc and time.asc to enumerate all unique transactions.
     When snapshot_tip_block is given, transactions committed after that block are excluded from the
     spend-failure check (to avoid false failures from spends occurring after level1.py finished) while
     still being included in exp_hashes for tx-count comparison."""
     lock = script(SECP256K1_BLAKE160, args_hex)
     addr = full_address(lock)
-    page = 1
-    ntx = 0
-    ntx_in_snapshot = 0
     exp_total = None
-    exp_hashes = set()
-    saw_inconclusive_truncated = False
-    while True:
-        time.sleep(EXPLORER_DELAY)
-        d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
-        meta = d.get("meta", {})
-        if exp_total is None:
-            exp_total = int(meta.get("total", 0))
-        for t in d.get("data", []):
-            a = t["attributes"]
-            txh = a["transaction_hash"]
-            exp_hashes.add(txh)
-            ntx += 1
-            blk_raw = a.get("block_number")
-            blk = None
-            if blk_raw is not None:
-                try:
-                    blk = int(blk_raw, 16) if isinstance(blk_raw, str) and blk_raw.startswith("0x") else int(blk_raw)
-                except (ValueError, TypeError):
-                    blk = None
-            if snapshot_tip_block is not None and blk is not None and blk > snapshot_tip_block:
-                continue
-            ntx_in_snapshot += 1
-            if any(i.get("address_hash") == addr for i in a.get("display_inputs", [])):
-                return "fail_spend_found", exp_total, None
-            if int(a.get("display_inputs_count", 0)) > len(a.get("display_inputs", [])):
-                spent = tx_spends_lock(txh, lock)
-                if spent is None:
-                    saw_inconclusive_truncated = True
-                elif spent:
-                    return "fail_spend_found", exp_total, None
-        total_pages = int(meta.get("total_pages", 1))
-        if page >= total_pages:
-            break
-        page += 1
-        if page > 50:
+    exp_txs = {}
+    directions = ("time.desc",)
+    for direction in directions:
+        page = 1
+        while True:
+            time.sleep(EXPLORER_DELAY)
+            d = explorer_get(
+                f"/api/v1/address_transactions/{addr}?page={page}&page_size=100&sort={direction}",
+                timeout=REQ_TIMEOUT,
+                tries=REQ_TRIES,
+            )
+            meta = d.get("meta", {})
+            if exp_total is None:
+                exp_total = int(meta.get("total", 0))
+                if exp_total > 1000:
+                    return "inconclusive_too_many_txs", exp_total, None
+            for t in d.get("data", []):
+                a = t["attributes"]
+                exp_txs[a["transaction_hash"]] = a
+            total_pages = int(meta.get("total_pages", 1))
+            if page >= total_pages or page >= 50:
+                break
+            page += 1
+
+    # Explorer caps address_transactions pagination at 500 rows per direction (5 pages x 100).
+    # For 501..1000 txs, also paginate time.asc so both ends overlap and cover the full set.
+    if exp_total is not None and 500 < exp_total <= 1000 and len(exp_txs) < exp_total:
+        desc_hashes = set(exp_txs.keys())
+        asc_hashes = set()
+        page = 1
+        while True:
+            time.sleep(EXPLORER_DELAY)
+            d = explorer_get(
+                f"/api/v1/address_transactions/{addr}?page={page}&page_size=100&sort=time.asc",
+                timeout=REQ_TIMEOUT,
+                tries=REQ_TRIES,
+            )
+            meta = d.get("meta", {})
+            for t in d.get("data", []):
+                a = t["attributes"]
+                txh = a["transaction_hash"]
+                asc_hashes.add(txh)
+                exp_txs[txh] = a
+            total_pages = int(meta.get("total_pages", 1))
+            if page >= total_pages or page >= 5:
+                break
+            page += 1
+        if len(exp_txs) < exp_total and not (desc_hashes & asc_hashes):
             return "inconclusive_too_many_txs", exp_total, None
-    if saw_inconclusive_truncated:
-        return "inconclusive_truncated_inputs", exp_total, exp_hashes
-    relevant_ntx = ntx_in_snapshot if snapshot_tip_block is not None else ntx
-    outcome = "pass" if relevant_ntx > 0 else "inconclusive_no_txs_in_explorer"
+
+    exp_hashes = set(exp_txs.keys())
+
+    def in_snapshot(a):
+        if snapshot_tip_block is None:
+            return True
+        blk = _explorer_block_number(a)
+        return blk is None or blk <= snapshot_tip_block
+
+    need_full = []
+    n_in_snapshot = 0
+    for txh, a in exp_txs.items():
+        if not in_snapshot(a):
+            continue
+        n_in_snapshot += 1
+        di = a.get("display_inputs", [])
+        if any(i.get("address_hash") == addr for i in di):
+            return "fail_spend_found", exp_total, None
+        dic = int(a.get("display_inputs_count", 0))
+        if dic > len(di):
+            need_full.append((txh, dic))
+
+    if need_full:
+        def _resolve_one(item):
+            txh, dic = item
+            spent = explorer_tx_spends_addr(txh, addr, expected_inputs_count=dic)
+            if spent is None:
+                spent = tx_spends_lock(txh, lock)
+            return spent
+
+        if len(need_full) <= 4:
+            results = [_resolve_one(item) for item in need_full]
+        else:
+            with cf.ThreadPoolExecutor(max_workers=2) as ex:
+                results = list(ex.map(_resolve_one, need_full))
+        if any(spent for spent in results):
+            return "fail_spend_found", exp_total, None
+        if any(spent is None for spent in results):
+            return "inconclusive_truncated_inputs", exp_total, exp_hashes
+
+    outcome = "pass" if n_in_snapshot > 0 else "inconclusive_no_txs_in_explorer"
     return outcome, exp_total, exp_hashes
 
 
@@ -262,7 +338,7 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     addr = full_address(lock)
 
     try:
-        rpc_hashes, rpc_truncated = rpc_tx_hashes(lock, max_pages=40, page_size=1000, timeout=REQ_TIMEOUT, tries=REQ_TRIES)
+        rpc_hashes, rpc_truncated = rpc_tx_hashes(lock, max_pages=200, page_size=1000, timeout=REQ_TIMEOUT, tries=REQ_TRIES)
     except Exception as e:
         return "error_rpc_" + type(e).__name__
 
@@ -281,18 +357,24 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     if exp_total == rpc_count:
         return "exact_match"
 
-    if exp_hashes is None and exp_total <= 500:
+    if exp_hashes is None and exp_total <= 1000:
         exp_hashes = set()
-        page = 1
         try:
-            while True:
-                time.sleep(EXPLORER_DELAY)
-                d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
-                for t in d.get("data", []):
-                    exp_hashes.add(t["attributes"]["transaction_hash"])
-                if page >= int(d.get("meta", {}).get("total_pages", 1)) or page >= 5:
-                    break
-                page += 1
+            directions = ("time.desc", "time.asc") if exp_total > 500 else ("time.desc",)
+            for direction in directions:
+                page = 1
+                while True:
+                    time.sleep(EXPLORER_DELAY)
+                    d = explorer_get(
+                        f"/api/v1/address_transactions/{addr}?page={page}&page_size=100&sort={direction}",
+                        timeout=REQ_TIMEOUT,
+                        tries=REQ_TRIES,
+                    )
+                    for t in d.get("data", []):
+                        exp_hashes.add(t["attributes"]["transaction_hash"])
+                    if page >= int(d.get("meta", {}).get("total_pages", 1)) or page >= 5:
+                        break
+                    page += 1
         except Exception:
             exp_hashes = None
 
@@ -303,12 +385,14 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     only_exp = exp_hashes - rpc_hashes
     diff_txs = only_rpc | only_exp
     if not diff_txs:
-        return "exact_match"
+        return "exact_tx_set_explorer_meta_diff"
 
     spend_in_diff = False
     unresolved = len(diff_txs) > 50
     for txh in list(diff_txs)[:50]:
-        spent = tx_spends_lock(txh, lock)
+        spent = explorer_tx_spends_addr(txh, addr)
+        if spent is None:
+            spent = tx_spends_lock(txh, lock)
         if spent is None:
             unresolved = True
         elif spent:
