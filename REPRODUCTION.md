@@ -44,7 +44,14 @@ What `./reproduce.sh` runs, in order:
    (`large_cells`, `small_cells`, `dao` = 600 checks, seed `20261217`), verifies exposed locks via raw-tx
    signature recovery, verifies not-exposed locks via CKB Explorer, compares Explorer vs RPC tx counts,
    runs cross-run monotonicity if an earlier run exists, and writes `data/validation.json`.
-4. `scripts/build_report.py` (< 1 sec): generates `data/report.json`, `REPORT.md`, `docs/index.html`,
+4. `scripts/supplement_validation.py` (seconds if every group already has 100 conclusive checks): if any of the six
+   groups has fewer than 100 conclusive checks, applies any recorded resolutions of skipped checks from another
+   spending transaction of the same lock, then draws deterministic supplemental locks from the same group with the
+   same seed until the group reaches 100 conclusive checks. The original `data/validation.json` is kept in
+   `cache/runs/<run_id>/validation_public_original.json`, and the rewritten `data/validation.json` keeps the
+   original counts under `original_sample`. Resolutions of skipped checks are specific to a run and are recorded
+   privately in `cache/runs/<run_id>/validation_resolution_private.json`.
+5. `scripts/build_report.py` (< 1 sec): generates `data/report.json`, `REPORT.md`, `docs/index.html`,
    and `TALK_POST_DRAFT.md` directly from the aggregate files in `data/`.
 
 ## 4. Resuming an interrupted scan

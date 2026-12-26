@@ -194,6 +194,35 @@ class TestQeiPhase1(unittest.TestCase):
                 self.assertNotIn("70M", txt)
                 self.assertNotIn("upgrade-cell", txt.lower())
 
+    def test_check_exposure_all_saves_out_of_order(self):
+        import time as _time
+        with tempfile.TemporaryDirectory() as td:
+            orig = level1.lock_has_spent
+            seen_order = []
+            def fake_spent(lock):
+                a = lock["args"]
+                if a == "0x00":
+                    _time.sleep(0.15)
+                seen_order.append(a)
+                return a != "0x02"
+            level1.lock_has_spent = fake_spent
+            try:
+                res = level1.check_exposure_all(
+                    ["0x00", "0x01", "0x02", "0x03"],
+                    td,
+                    workers=2,
+                    checkpoint_every=2,
+                    checkpoint_seconds=60.0,
+                )
+            finally:
+                level1.lock_has_spent = orig
+            self.assertEqual(res, {"0x00": True, "0x01": True, "0x02": False, "0x03": True})
+            # Fast locks must finish before the slow 0x00 lock
+            self.assertNotEqual(seen_order[0], "0x00")
+            with open(os.path.join(td, "exposure.json"), encoding="utf-8") as f:
+                saved = json.load(f)
+            self.assertEqual(saved, res)
+
     def test_full_address_bech32m(self):
         addr = full_address(script(SECP256K1_BLAKE160, "0x" + "00" * 20))
         self.assertTrue(addr.startswith("ckb1q"))

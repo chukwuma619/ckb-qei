@@ -1,0 +1,862 @@
+{
+  "balance_tiers": [
+    {
+      "capacity_ckb": "11555209.17785365",
+      "cells": "85965",
+      "exposed_capacity_ckb": "5879994.94374724",
+      "exposed_locks": "54458",
+      "exposed_share": "0.5088609693900352",
+      "lock_balance_tier_ckb": "<1,000",
+      "locks": "78460",
+      "not_exposed_locks": "24002",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "48513566.52203264",
+      "cells": "30134",
+      "exposed_capacity_ckb": "10454265.8059115",
+      "exposed_locks": "2836",
+      "exposed_share": "0.21549159452467076",
+      "lock_balance_tier_ckb": "1,000-10,000",
+      "locks": "12812",
+      "not_exposed_locks": "9975",
+      "undetermined_capacity_ckb": "1249.98998",
+      "undetermined_locks": "1"
+    },
+    {
+      "capacity_ckb": "422145820.00372976",
+      "cells": "83625",
+      "exposed_capacity_ckb": "82377857.12715438",
+      "exposed_locks": "2304",
+      "exposed_share": "0.19514076232337574",
+      "lock_balance_tier_ckb": "10,000-100,000",
+      "locks": "12179",
+      "not_exposed_locks": "9875",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "1741028391.859449",
+      "cells": "166225",
+      "exposed_capacity_ckb": "463438107.92512304",
+      "exposed_locks": "1481",
+      "exposed_share": "0.26618641608145344",
+      "lock_balance_tier_ckb": "100,000-1,000,000",
+      "locks": "6243",
+      "not_exposed_locks": "4762",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "3445219621.834781",
+      "cells": "109400",
+      "exposed_capacity_ckb": "1138825271.1914244",
+      "exposed_locks": "451",
+      "exposed_share": "0.3305523003450599",
+      "lock_balance_tier_ckb": "1,000,000-10,000,000",
+      "locks": "1295",
+      "not_exposed_locks": "844",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "6953147187.396042",
+      "cells": "206647",
+      "exposed_capacity_ckb": "2707426138.180058",
+      "exposed_locks": "89",
+      "exposed_share": "0.3893813930888454",
+      "lock_balance_tier_ckb": "10,000,000-100,000,000",
+      "locks": "280",
+      "not_exposed_locks": "191",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "34419452959.83545",
+      "cells": "168426",
+      "exposed_capacity_ckb": "28487977410.765263",
+      "exposed_locks": "29",
+      "exposed_share": "0.8276708361404898",
+      "lock_balance_tier_ckb": ">=100,000,000",
+      "locks": "41",
+      "not_exposed_locks": "12",
+      "undetermined_capacity_ckb": "0.0",
+      "undetermined_locks": "0"
+    }
+  ],
+  "block_height_range": [
+    21360480,
+    21361864
+  ],
+  "census": {
+    "circulating_supply_ckb_explorer": 50156633135.1284,
+    "cross_check_dao_deposit_diff_ckb": 0.0,
+    "cross_check_dao_deposit_diff_share": 0.0,
+    "cross_check_explorer_dao_total_deposit_ckb": 8523735492.426613,
+    "dao_cells": 22326,
+    "dao_deposit_ckb": 8523735492.426613,
+    "dao_heights": [
+      21360482,
+      21360483
+    ],
+    "dao_total_ckb": 9397617070.617552,
+    "dao_withdrawing_ckb": 873881578.1909382,
+    "rpc": "https://mainnet.ckb.dev/",
+    "run_utc": "2026-12-26T13:15:43+00:00",
+    "secp256k1_blake160_indexer_heights": [
+      21360480,
+      21360482
+    ],
+    "secp256k1_blake160_total_ckb": 47041050485.80084,
+    "secp_share_of_circulating": 0.9378829388142186,
+    "sphincs_plus_cells": 146,
+    "sphincs_plus_cells_tip": 21360482,
+    "sphincs_plus_dao_cells": 59,
+    "sphincs_plus_dao_ckb": 253789908.1356033,
+    "sphincs_plus_dao_distinct_locks": 10,
+    "sphincs_plus_distinct_locks": 51,
+    "sphincs_plus_indexer_height": 21360482,
+    "sphincs_plus_share_in_dao": 0.9280023019256726,
+    "sphincs_plus_share_of_circulating": 0.005452515629320331,
+    "sphincs_plus_total_ckb": 273479826.0833736,
+    "sphincs_plus_total_ckb_rpc_capacity": 273479826.0833736,
+    "tip_at_end": {
+      "hash": "0xf1eeff2a65149262f19e870af44e3996ac913f72ec20565bcc201497e63322cb",
+      "number": 21360483
+    },
+    "tip_at_start": {
+      "hash": "0x3c55549743b0543f4de6a17d81d8314cc734759569b514503898a8fd456ac633",
+      "number": 21360480
+    }
+  },
+  "dao_by_lock": [
+    {
+      "capacity_ckb": "8753182699.585745",
+      "cells": "19039",
+      "deposit_ckb": "7901169912.120827",
+      "distinct_locks": "16697",
+      "lock": "secp256k1_blake160",
+      "withdrawing_ckb": "852012787.464918"
+    },
+    {
+      "capacity_ckb": "253789908.1356033",
+      "cells": "59",
+      "deposit_ckb": "253751908.1356033",
+      "distinct_locks": "10",
+      "lock": "sphincs_plus",
+      "withdrawing_ckb": "38000.0"
+    },
+    {
+      "capacity_ckb": "171630298.00911048",
+      "cells": "2595",
+      "deposit_ckb": "157360892.382909",
+      "distinct_locks": "1087",
+      "lock": "pw_lock",
+      "withdrawing_ckb": "14269405.62620149"
+    },
+    {
+      "capacity_ckb": "167566674.99055803",
+      "cells": "282",
+      "deposit_ckb": "164833283.34073818",
+      "distinct_locks": "137",
+      "lock": "joyid",
+      "withdrawing_ckb": "2733391.64981987"
+    },
+    {
+      "capacity_ckb": "48056811.92740697",
+      "cells": "137",
+      "deposit_ckb": "43461397.98367172",
+      "distinct_locks": "90",
+      "lock": "omnilock",
+      "withdrawing_ckb": "4595413.94373525"
+    },
+    {
+      "capacity_ckb": "3390677.96912796",
+      "cells": "214",
+      "deposit_ckb": "3158098.46286432",
+      "distinct_locks": "2",
+      "lock": "other",
+      "withdrawing_ckb": "232579.50626364"
+    }
+  ],
+  "definition": {
+    "exposed": "Public key has been published on-chain (the exact default lock has consumed at least one cell in a committed transaction). Lower bound; does not mean stolen, at risk today, or breakable with any computer that exists now.",
+    "not_exposed": "No committed spend of this exact lock is visible on CKB. Does not prove the key was never shared elsewhere."
+  },
+  "generated_utc": "2026-12-26T17:15:03+00:00",
+  "level1_full_count": {
+    "comparison_with_preview_20261217": {
+      "delta_share_vs_preview_estimate": -0.02753964650361107,
+      "full_count_exposed_ckb": 32896379045.93868,
+      "full_count_exposed_share": 0.6993119865537627,
+      "full_count_stratum_b_exposed_share": 0.5442188745440941,
+      "preview_assumption_free_bounds": [
+        0.6785779346840397,
+        0.7672960694853541
+      ],
+      "preview_bootstrap_95": [
+        0.7043941948091526,
+        0.7435221408265275
+      ],
+      "preview_estimate_exposed_ckb": 34160674852.90648,
+      "preview_estimate_exposed_share": 0.7268516330573738,
+      "preview_run_utc": "2026-12-17T11:17:06+00:00",
+      "preview_stratum_b_sample_exposed_share": 0.5441243606106427,
+      "preview_tip_range": [
+        21281331,
+        21281423
+      ],
+      "within_preview_assumption_free_bounds": true,
+      "within_preview_bootstrap_95": false
+    },
+    "enumeration_prefix_heights": [
+      21360485,
+      21360505
+    ],
+    "mode": "full_count",
+    "nervos_dao_default_lock": {
+      "capacity_ckb": 8753182699.585745,
+      "cells": 19039,
+      "deposit_capacity_ckb": 7901169912.120827,
+      "deposit_exposed_capacity_ckb": 1367036448.4665499,
+      "deposit_exposed_share": 0.1730169663063999,
+      "exposed_capacity_ckb": 2219049235.931468,
+      "exposed_lock_share": 0.1298436844942205,
+      "exposed_locks": 2168,
+      "exposed_share": 0.2535134147304485,
+      "locks": 16697,
+      "non_20_byte_args_locks": 0,
+      "not_exposed_capacity_ckb": 6534133463.654277,
+      "not_exposed_locks": 14529,
+      "note": "Full count of default-lock locks holding Nervos DAO cells, no sampling. A deposit can be funded by someone else's inputs, so a lock can hold DAO cells without ever having spent; 'exposed' means the same lock has consumed some cell at some point.",
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0,
+      "withdrawing_capacity_ckb": 852012787.464918,
+      "withdrawing_exposed_capacity_ckb": 852012787.464918,
+      "withdrawing_exposed_share": 1.0
+    },
+    "prefixes_enumerated": 257,
+    "reconciliation_with_census": {
+      "census_heights": [
+        21360480,
+        21360482
+      ],
+      "census_total_ckb": 47041050485.80084,
+      "diff_ckb": 12270.828491210938,
+      "diff_share": 2.608536238984467e-07,
+      "enumerated_total_ckb": 47041062756.62933,
+      "enumeration_heights": [
+        21360485,
+        21360505
+      ],
+      "note": "Small differences are expected because live UTXOs change across block heights during a multi-minute scan."
+    },
+    "rpc": "https://mainnet.ckb.dev/",
+    "run_id": "full_20261226T131616Z",
+    "run_utc": "2026-12-26T16:09:29+00:00",
+    "started_utc": "2026-12-26T13:16:16+00:00",
+    "stratum_a_large_cells": {
+      "capacity_ckb": 42827415596.84515,
+      "cells": 2645,
+      "exposed_capacity_ckb": 30603232730.915012,
+      "exposed_lock_share": 0.2664601084430674,
+      "exposed_locks": 344,
+      "exposed_share": 0.7145710826681163,
+      "locks": 1291,
+      "non_20_byte_args_locks": 0,
+      "not_exposed_capacity_ckb": 12224182865.93014,
+      "not_exposed_locks": 947,
+      "top20_exposed": 15,
+      "top20_locks_share": 0.7274133683561375,
+      "undetermined_capacity_ckb": 0.0,
+      "undetermined_locks": 0
+    },
+    "stratum_b_small_cells": {
+      "capacity_ckb": 4213647159.784183,
+      "cells": 847777,
+      "exposed_capacity_ckb": 2293146315.023667,
+      "exposed_lock_share": 0.5575003170806835,
+      "exposed_locks": 61538,
+      "exposed_share": 0.5442188745440941,
+      "locks": 110382,
+      "non_20_byte_args_locks": 20,
+      "not_exposed_capacity_ckb": 1920499594.770536,
+      "not_exposed_locks": 48843,
+      "undetermined_capacity_ckb": 1249.98998,
+      "undetermined_locks": 1
+    },
+    "threshold_ckb": 1000000,
+    "tip_at_end": {
+      "hash": "0xde450c48096b6ad092d16139de3407419dc5d8f05343c52bb68e4dff44a85eae",
+      "number": 21361609
+    },
+    "tip_at_enumeration_end": {
+      "hash": "0x8947cec0df1d1b121fffe3f4c5fda1dfec4def84061587e8cc46ad506437ca60",
+      "number": 21361542
+    },
+    "tip_at_start": {
+      "hash": "0x0e8fde476a9743d1c22d1eeaa7abe517448e4a2c960f60c0496dec89beddd093",
+      "number": 21360485
+    },
+    "total_default_lock": {
+      "capacity_ckb": 47041062756.62933,
+      "cells": 850422,
+      "exposed_capacity_ckb": 32896379045.93868,
+      "exposed_lock_share": 0.5538406252807475,
+      "exposed_locks": 61648,
+      "exposed_share": 0.6993119865537627,
+      "locks": 111310,
+      "non_20_byte_args_locks": 20,
+      "not_exposed_capacity_ckb": 14144682460.700676,
+      "not_exposed_locks": 49661,
+      "top20_exposed": 16,
+      "top20_locks_share": 0.6717671638187879,
+      "undetermined_capacity_ckb": 1249.98998,
+      "undetermined_locks": 1
+    }
+  },
+  "schema_version": "1.0",
+  "status": "final_full_count",
+  "stratum_a_bands": [
+    {
+      "capacity_ckb": "2824611512.6260505",
+      "exposed_capacity_ckb": "698764126.8780564",
+      "exposed_locks": "237",
+      "lock_balance_band_ckb": "1,000,000-10,000,000",
+      "locks": "985",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "6541281437.977656",
+      "exposed_capacity_ckb": "2374410406.8656964",
+      "exposed_locks": "81",
+      "lock_balance_band_ckb": "10,000,000-100,000,000",
+      "locks": "268",
+      "undetermined_locks": "0"
+    },
+    {
+      "capacity_ckb": "33461522646.241447",
+      "exposed_capacity_ckb": "27530058197.17126",
+      "exposed_locks": "26",
+      "lock_balance_band_ckb": ">=100,000,000",
+      "locks": "38",
+      "undetermined_locks": "0"
+    }
+  ],
+  "validation": {
+    "by_class": {
+      "dao": {
+        "exposed": {
+          "checked_total": 100,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 0,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 1,
+          "original_resolved_by_alternative_tx": 1,
+          "outcomes": {
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 0,
+          "supplemental_conclusive": 0
+        },
+        "not_exposed": {
+          "checked_total": 100,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 0,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 0,
+          "original_resolved_by_alternative_tx": 0,
+          "outcomes": {
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 0,
+          "supplemental_conclusive": 0
+        },
+        "population": {
+          "exposed": 2168,
+          "not_exposed": 14529,
+          "undetermined": 0
+        },
+        "tx_count_comparison": {
+          "exact_match": 200
+        }
+      },
+      "large_cells": {
+        "exposed": {
+          "checked_total": 100,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 0,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 1,
+          "original_resolved_by_alternative_tx": 1,
+          "outcomes": {
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 0,
+          "supplemental_conclusive": 0
+        },
+        "not_exposed": {
+          "checked_total": 102,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 2,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 2,
+          "original_resolved_by_alternative_tx": 0,
+          "outcomes": {
+            "inconclusive_truncated_inputs": 2,
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 2,
+          "supplemental_conclusive": 2
+        },
+        "population": {
+          "exposed": 344,
+          "not_exposed": 947,
+          "undetermined": 0
+        },
+        "tx_count_comparison": {
+          "exact_match": 200,
+          "rpc_capped_high_tx_address": 2
+        }
+      },
+      "small_cells": {
+        "exposed": {
+          "checked_total": 100,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 0,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 0,
+          "original_resolved_by_alternative_tx": 0,
+          "outcomes": {
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 0,
+          "supplemental_conclusive": 0
+        },
+        "not_exposed": {
+          "checked_total": 101,
+          "conclusive_n": 100,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.03621669264517641
+            ],
+            "errors": 0,
+            "n": 100,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.03
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 1,
+          "original_checks": 100,
+          "original_inconclusive_or_skipped": 1,
+          "original_resolved_by_alternative_tx": 0,
+          "outcomes": {
+            "inconclusive_truncated_inputs": 1,
+            "pass": 100
+          },
+          "passed": 100,
+          "supplemental_checks": 1,
+          "supplemental_conclusive": 1
+        },
+        "population": {
+          "exposed": 61538,
+          "not_exposed": 48843,
+          "undetermined": 1
+        },
+        "tx_count_comparison": {
+          "diff_partially_unresolved_raw": 1,
+          "exact_match": 200
+        }
+      }
+    },
+    "cross_run_consistency": null,
+    "follow_up": {
+      "completed_utc": "2026-12-26T17:14:58+00:00",
+      "original_tx_count_comparison": {
+        "diff_partially_unresolved_raw": 1,
+        "exact_match": 597,
+        "rpc_capped_high_tx_address": 2
+      },
+      "resolved_original_checks": [
+        {
+          "group": "large_cells/exposed",
+          "method": "signature recovery on a smaller alternative spending transaction of the same lock",
+          "original_outcome": "skipped_large_tx",
+          "resolved_outcome": "pass"
+        },
+        {
+          "group": "dao/exposed",
+          "method": "signature recovery on a smaller alternative spending transaction of the same lock",
+          "original_outcome": "skipped_large_tx",
+          "resolved_outcome": "pass"
+        }
+      ],
+      "sampling_note": "Supplements were added only to groups that were short of the target, and only because some original checks were inconclusive, so the final samples in those groups are slightly larger than 100 and the decision to add them depended on the original outcomes. The supplemental locks were chosen at random from the remaining locks of the same group, not picked by hand. Inconclusive checks carry no pass/fail result, so the error intervals are computed over conclusive checks only.",
+      "supplement_rule": "Supplemental locks were drawn from the same class/label population, excluding that group's original sample, using the same seeded RNG (seed 20261217) continued after the six original draws, groups in the order large cells, small cells, Nervos DAO, and within each class exposed then not exposed. Each draw was checked with the same functions as the original checks, and drawing continued until the group reached 100 conclusive checks.",
+      "supplemental_samples": {
+        "large_cells/not_exposed": {
+          "drawn": 2,
+          "outcomes": {
+            "pass": 2
+          }
+        },
+        "small_cells/not_exposed": {
+          "drawn": 1,
+          "outcomes": {
+            "pass": 1
+          }
+        }
+      },
+      "target_conclusive_per_group": 100
+    },
+    "original_sample": {
+      "by_class": {
+        "dao": {
+          "exposed": {
+            "checked_total": 100,
+            "conclusive_n": 99,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.036575744983478986
+              ],
+              "errors": 0,
+              "n": 99,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.030303030303030304
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 1,
+            "outcomes": {
+              "pass": 99,
+              "skipped_large_tx": 1
+            },
+            "passed": 99
+          },
+          "not_exposed": {
+            "checked_total": 100,
+            "conclusive_n": 100,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.03621669264517641
+              ],
+              "errors": 0,
+              "n": 100,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.03
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 0,
+            "outcomes": {
+              "pass": 100
+            },
+            "passed": 100
+          },
+          "population": {
+            "exposed": 2168,
+            "not_exposed": 14529,
+            "undetermined": 0
+          },
+          "tx_count_comparison": {
+            "exact_match": 200
+          }
+        },
+        "large_cells": {
+          "exposed": {
+            "checked_total": 100,
+            "conclusive_n": 99,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.036575744983478986
+              ],
+              "errors": 0,
+              "n": 99,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.030303030303030304
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 1,
+            "outcomes": {
+              "pass": 99,
+              "skipped_large_tx": 1
+            },
+            "passed": 99
+          },
+          "not_exposed": {
+            "checked_total": 100,
+            "conclusive_n": 98,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.03694198703519286
+              ],
+              "errors": 0,
+              "n": 98,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.030612244897959183
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 2,
+            "outcomes": {
+              "inconclusive_truncated_inputs": 2,
+              "pass": 98
+            },
+            "passed": 98
+          },
+          "population": {
+            "exposed": 344,
+            "not_exposed": 947,
+            "undetermined": 0
+          },
+          "tx_count_comparison": {
+            "exact_match": 198,
+            "rpc_capped_high_tx_address": 2
+          }
+        },
+        "small_cells": {
+          "exposed": {
+            "checked_total": 100,
+            "conclusive_n": 100,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.03621669264517641
+              ],
+              "errors": 0,
+              "n": 100,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.03
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 0,
+            "outcomes": {
+              "pass": 100
+            },
+            "passed": 100
+          },
+          "not_exposed": {
+            "checked_total": 100,
+            "conclusive_n": 99,
+            "error_interval": {
+              "clopper_pearson_95": [
+                0.0,
+                0.036575744983478986
+              ],
+              "errors": 0,
+              "n": 99,
+              "rate": 0.0,
+              "rule_of_three_95_upper": 0.030303030303030304
+            },
+            "failed": 0,
+            "inconclusive_or_skipped": 1,
+            "outcomes": {
+              "inconclusive_truncated_inputs": 1,
+              "pass": 99
+            },
+            "passed": 99
+          },
+          "population": {
+            "exposed": 61538,
+            "not_exposed": 48843,
+            "undetermined": 1
+          },
+          "tx_count_comparison": {
+            "diff_partially_unresolved_raw": 1,
+            "exact_match": 199
+          }
+        }
+      },
+      "overall": {
+        "exposed": {
+          "checked_total": 300,
+          "conclusive_n": 298,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.01230248805901607
+            ],
+            "errors": 0,
+            "n": 298,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.010067114093959731
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 2,
+          "outcomes": {
+            "pass": 298,
+            "skipped_large_tx": 2
+          },
+          "passed": 298
+        },
+        "not_exposed": {
+          "checked_total": 300,
+          "conclusive_n": 297,
+          "error_interval": {
+            "clopper_pearson_95": [
+              0.0,
+              0.012343653868456095
+            ],
+            "errors": 0,
+            "n": 297,
+            "rate": 0.0,
+            "rule_of_three_95_upper": 0.010101010101010102
+          },
+          "failed": 0,
+          "inconclusive_or_skipped": 3,
+          "outcomes": {
+            "inconclusive_truncated_inputs": 3,
+            "pass": 297
+          },
+          "passed": 297
+        },
+        "tx_count_comparison": {
+          "diff_partially_unresolved_raw": 1,
+          "exact_match": 597,
+          "rpc_capped_high_tx_address": 2
+        }
+      },
+      "run_utc": "2026-12-26T16:44:56+00:00",
+      "tip_at_end": {
+        "hash": "0x5f55fecb6884d83824e546f5d5ceb71a6d9866d6a4ddb8b0c661ce9c626b42dd",
+        "number": 21361864
+      },
+      "tip_at_start": {
+        "hash": "0xfba6f514f0653120b3dd0f927e5cb4b6f65dd01b5570a55a7b0d7def234a8039",
+        "number": 21361810
+      }
+    },
+    "overall": {
+      "exposed": {
+        "checked_total": 300,
+        "conclusive_n": 300,
+        "error_interval": {
+          "clopper_pearson_95": [
+            0.0,
+            0.012220974694293563
+          ],
+          "errors": 0,
+          "n": 300,
+          "rate": 0.0,
+          "rule_of_three_95_upper": 0.01
+        },
+        "failed": 0,
+        "inconclusive_or_skipped": 0,
+        "outcomes": {
+          "pass": 300
+        },
+        "passed": 300
+      },
+      "not_exposed": {
+        "checked_total": 303,
+        "conclusive_n": 300,
+        "error_interval": {
+          "clopper_pearson_95": [
+            0.0,
+            0.012220974694293563
+          ],
+          "errors": 0,
+          "n": 300,
+          "rate": 0.0,
+          "rule_of_three_95_upper": 0.01
+        },
+        "failed": 0,
+        "inconclusive_or_skipped": 3,
+        "outcomes": {
+          "inconclusive_truncated_inputs": 3,
+          "pass": 300
+        },
+        "passed": 300
+      },
+      "tx_count_comparison": {
+        "diff_partially_unresolved_raw": 1,
+        "exact_match": 600,
+        "rpc_capped_high_tx_address": 2
+      }
+    },
+    "rpc": "https://mainnet.ckb.dev/",
+    "run_id": "full_20261226T131616Z",
+    "run_utc": "2026-12-26T16:44:56+00:00",
+    "seed": 20261217,
+    "target_n_per_class_and_label": 100,
+    "tip_at_end": {
+      "hash": "0x5f55fecb6884d83824e546f5d5ceb71a6d9866d6a4ddb8b0c661ce9c626b42dd",
+      "number": 21361864
+    },
+    "tip_at_start": {
+      "hash": "0xfba6f514f0653120b3dd0f927e5cb4b6f65dd01b5570a55a7b0d7def234a8039",
+      "number": 21361810
+    },
+    "total_checks_including_supplements": 603,
+    "total_checks_planned": 600,
+    "undetermined_locks_by_class": {
+      "dao": 0,
+      "large_cells": 0,
+      "small_cells": 1
+    },
+    "unique_locks_checked": 599
+  }
+}

@@ -17,12 +17,15 @@ Writes aggregate-only counts to data/validation.json. Per-lock sample lists and 
 cache/ (gitignored, never published; can be shared privately with the committee on request)."""
 import argparse
 import collections
+import concurrent.futures as cf
 import datetime
 import json
 import os
 import random
+import socket
 import struct
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -46,19 +49,29 @@ import coincurve
 
 DEFAULT_N = int(os.environ.get("QEI_VALIDATE_N", "100"))
 DEFAULT_SEED = int(os.environ.get("QEI_VALIDATE_SEED", "20261217"))
+DEFAULT_WORKERS = int(os.environ.get("QEI_VALIDATE_WORKERS", "3"))
 EXPLORER_DELAY = float(os.environ.get("QEI_EXPLORER_DELAY", "0.15"))
+REQ_TIMEOUT = float(os.environ.get("QEI_VALIDATE_TIMEOUT", "20"))
+REQ_TRIES = int(os.environ.get("QEI_VALIDATE_TRIES", "3"))
 
 CLASSES = ("large_cells", "small_cells", "dao")
 LABELS = ("exposed", "not_exposed")
 
 _tx_cache = {}
+_tx_lock = threading.Lock()
 
 
 def get_tx(tx_hash):
-    if tx_hash not in _tx_cache:
-        res = rpc("get_transaction", [tx_hash])
-        _tx_cache[tx_hash] = res["transaction"] if res else None
-    return _tx_cache[tx_hash]
+    with _tx_lock:
+        if tx_hash in _tx_cache:
+            return _tx_cache[tx_hash]
+    res = rpc("get_transaction", [tx_hash], timeout=REQ_TIMEOUT, tries=REQ_TRIES)
+    tx = res["transaction"] if res else None
+    with _tx_lock:
+        if len(_tx_cache) > 5000:
+            _tx_cache.clear()
+        _tx_cache[tx_hash] = tx
+    return tx
 
 
 def zero_lock(w):
@@ -99,7 +112,7 @@ def check_exposed(args_hex):
     cur = None
     hit = None
     for _ in range(40):
-        r = rpc("get_transactions", [sk, "asc", "0x64"] + ([cur] if cur else []))
+        r = rpc("get_transactions", [sk, "asc", "0x64"] + ([cur] if cur else []), timeout=REQ_TIMEOUT, tries=REQ_TRIES)
         hit = next((o for o in r["objects"] if o.get("io_type") == "input"), None)
         if hit or len(r["objects"]) < 100:
             break
@@ -147,7 +160,7 @@ def check_not_exposed_and_explorer_txs(args_hex):
     exp_hashes = set()
     while True:
         time.sleep(EXPLORER_DELAY)
-        d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100")
+        d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
         meta = d.get("meta", {})
         if exp_total is None:
             exp_total = int(meta.get("total", 0))
@@ -188,7 +201,7 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     if exp_total is None:
         try:
             time.sleep(EXPLORER_DELAY)
-            d = explorer_get(f"/api/v1/address_transactions/{addr}?page=1&page_size=1")
+            d = explorer_get(f"/api/v1/address_transactions/{addr}?page=1&page_size=1", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
             exp_total = int(d.get("meta", {}).get("total", 0))
         except Exception as e:
             return "error_explorer_" + type(e).__name__
@@ -200,14 +213,13 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     if exp_total == rpc_count:
         return "exact_match"
 
-    # Counts differ: resolve from raw transactions where tractable
     if exp_hashes is None and exp_total <= 500:
         exp_hashes = set()
         page = 1
         try:
             while True:
                 time.sleep(EXPLORER_DELAY)
-                d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100")
+                d = explorer_get(f"/api/v1/address_transactions/{addr}?page={page}&page_size=100", timeout=REQ_TIMEOUT, tries=REQ_TRIES)
                 for t in d.get("data", []):
                     exp_hashes.add(t["attributes"]["transaction_hash"])
                 if page >= int(d.get("meta", {}).get("total_pages", 1)) or page >= 5:
@@ -225,7 +237,6 @@ def compare_tx_counts(args_hex, label, exp_total=None, exp_hashes=None):
     if not diff_txs:
         return "exact_match"
 
-    # Inspect raw transactions in the symmetric difference
     spend_in_diff = False
     unresolved = False
     for txh in list(diff_txs)[:50]:
@@ -251,7 +262,8 @@ def check_cross_run_consistency(prev_exp_path, curr_exposure):
     not_exposed in a later run. Resolves any regression via raw-transaction signature recovery."""
     if not prev_exp_path or not os.path.exists(prev_exp_path):
         return None
-    prev = json.load(open(prev_exp_path, encoding="utf-8"))
+    with open(prev_exp_path, encoding="utf-8") as f:
+        prev = json.load(f)
     overlap = set(prev.keys()) & set(curr_exposure.keys())
     counts = {
         "previous_exposure_file": os.path.basename(os.path.dirname(prev_exp_path)) + "/" + os.path.basename(prev_exp_path),
@@ -343,12 +355,30 @@ def summarize_stratum_outcomes(outcomes_dict):
     }
 
 
+def validate_one_job(job):
+    key, label, a = job
+    try:
+        if label == "exposed":
+            cls_res = check_exposed(a)
+            tx_cmp = compare_tx_counts(a, label)
+        else:
+            cls_res, exp_total, exp_hashes = check_not_exposed_and_explorer_txs(a)
+            tx_cmp = compare_tx_counts(a, label, exp_total=exp_total, exp_hashes=exp_hashes)
+    except Exception as e:
+        cls_res = "error_" + type(e).__name__
+        tx_cmp = "error_" + type(e).__name__
+    return key, {"label": label, "classification": cls_res, "tx_count_comparison": tx_cmp}
+
+
 def main():
+    socket.setdefaulttimeout(REQ_TIMEOUT + 5)
+
     ap = argparse.ArgumentParser(description="CKB Quantum Exposure Index: per-class Level-1 validation")
     ap.add_argument("--run-dir", default=None, help="Run directory containing locks.json and exposure.json (default: cache/latest_run.json)")
     ap.add_argument("--prev-exposure", default=None, help="Optional earlier exposure.json for cross-run monotonicity check")
     ap.add_argument("--n", type=int, default=DEFAULT_N, help="Sample size per class and label (default: 100 -> 600 checks)")
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED, help="RNG seed (default: 20261217)")
+    ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help="Parallel workers (default: 3)")
     ap.add_argument("--out-dir", default="data", help="Output directory for aggregate validation.json (default: data)")
     ap.add_argument("--cache-dir", default="cache", help="Private cache directory (default: cache)")
     args = ap.parse_args()
@@ -359,15 +389,18 @@ def main():
         latest_p = os.path.join(args.cache_dir, "latest_run.json")
         if not os.path.exists(latest_p):
             sys.exit("No cache/latest_run.json found. Run scripts/level1.py first or pass --run-dir.")
-        run_dir = json.load(open(latest_p, encoding="utf-8"))["run_dir"]
+        with open(latest_p, encoding="utf-8") as f:
+            run_dir = json.load(f)["run_dir"]
 
     locks_path = os.path.join(run_dir, "locks.json")
     exp_path = os.path.join(run_dir, "exposure.json")
     if not (os.path.exists(locks_path) and os.path.exists(exp_path)):
         sys.exit(f"Missing locks.json or exposure.json in {run_dir}")
 
-    locks_dict = json.load(open(locks_path, encoding="utf-8"))
-    exposure = json.load(open(exp_path, encoding="utf-8"))
+    with open(locks_path, encoding="utf-8") as f:
+        locks_dict = json.load(f)
+    with open(exp_path, encoding="utf-8") as f:
+        exposure = json.load(f)
     pops = classify_populations(locks_dict, exposure)
 
     start_tip = tip()
@@ -385,12 +418,12 @@ def main():
     # Load resumable private checkpoint for this run/seed/n
     priv_path = os.path.join(run_dir, f"validation_private_seed{args.seed}_n{args.n}.json")
     if os.path.exists(priv_path):
-        priv = json.load(open(priv_path, encoding="utf-8"))
+        with open(priv_path, encoding="utf-8") as f:
+            priv = json.load(f)
         results_by_lock = priv.get("results_by_lock", {})
     else:
         results_by_lock = {}
 
-    # Collect unique (args, label) pairs to check
     unique_jobs = []
     seen_jobs = set()
     for cls in CLASSES:
@@ -402,48 +435,82 @@ def main():
                     unique_jobs.append((key, label, a))
 
     todo = [j for j in unique_jobs if j[0] not in results_by_lock]
+    already_done = len(unique_jobs) - len(todo)
     print(
-        f"validate: seed={args.seed}, n={args.n} per (class, label), "
-        f"{len(unique_jobs)} unique lock checks ({len(unique_jobs) - len(todo)} cached, {len(todo)} todo)",
+        f"validate: seed={args.seed}, n={args.n} per (class, label), workers={args.workers}, "
+        f"{len(unique_jobs)} unique lock checks ({already_done} cached, {len(todo)} todo)",
         flush=True,
     )
 
-    t0 = time.time()
-    for idx, (key, label, a) in enumerate(todo, 1):
-        try:
-            if label == "exposed":
-                cls_res = check_exposed(a)
-                tx_cmp = compare_tx_counts(a, label)
-            else:
-                cls_res, exp_total, exp_hashes = check_not_exposed_and_explorer_txs(a)
-                tx_cmp = compare_tx_counts(a, label, exp_total=exp_total, exp_hashes=exp_hashes)
-        except Exception as e:
-            cls_res = "error_" + type(e).__name__
-            tx_cmp = "error_" + type(e).__name__
+    def save_priv(done_now, last_msg=""):
+        write_json(
+            priv_path,
+            {
+                "seed": args.seed,
+                "n_per_stratum": args.n,
+                "samples": samples,
+                "results_by_lock": results_by_lock,
+            },
+        )
+        elapsed = time.monotonic() - t0
+        rate = done_now / elapsed if elapsed > 0 else 0
+        eta = (len(todo) - done_now) / rate if rate > 0 else 0
+        print(
+            f"  validated {already_done + done_now}/{len(unique_jobs)} "
+            f"({rate:.2f}/s, eta={eta / 60:.1f}m) {last_msg}",
+            flush=True,
+        )
 
-        results_by_lock[key] = {
-            "label": label,
-            "classification": cls_res,
-            "tx_count_comparison": tx_cmp,
-        }
+    t0 = time.monotonic()
+    last_save = t0
+    done_now = 0
+    since_save = 0
 
-        if idx % 10 == 0 or idx == len(todo):
-            write_json(
-                priv_path,
-                {
-                    "seed": args.seed,
-                    "n_per_stratum": args.n,
-                    "samples": samples,
-                    "results_by_lock": results_by_lock,
-                },
-            )
-            elapsed = time.time() - t0
-            rate = idx / elapsed if elapsed > 0 else 0
-            eta = (len(todo) - idx) / rate if rate > 0 else 0
-            print(
-                f"  validated {idx}/{len(todo)} ({rate:.2f}/s, eta={eta / 60:.1f}m) last={label}:{cls_res}/{tx_cmp}",
-                flush=True,
-            )
+    if todo:
+        max_in_flight = max(args.workers * 3, 6)
+        it = iter(todo)
+        in_flight = {}
+        with cf.ThreadPoolExecutor(max_workers=args.workers) as ex:
+            def refill():
+                while len(in_flight) < max_in_flight:
+                    try:
+                        job = next(it)
+                    except StopIteration:
+                        break
+                    in_flight[ex.submit(validate_one_job, job)] = time.monotonic()
+
+            refill()
+            while in_flight:
+                done_futs, _ = cf.wait(in_flight.keys(), timeout=30.0, return_when=cf.FIRST_COMPLETED)
+                now = time.monotonic()
+                if not done_futs:
+                    oldest = max(now - st for st in in_flight.values())
+                    print(
+                        f"  waiting: {len(in_flight)} checks in-flight, oldest running {oldest:.0f}s "
+                        f"(saved {already_done + done_now - since_save}/{len(unique_jobs)})",
+                        flush=True,
+                    )
+                    if since_save > 0 and now - last_save >= 30.0:
+                        save_priv(done_now)
+                        last_save = time.monotonic()
+                        since_save = 0
+                    continue
+                last_msg = ""
+                for fut in done_futs:
+                    in_flight.pop(fut)
+                    key, rec = fut.result()
+                    results_by_lock[key] = rec
+                    done_now += 1
+                    since_save += 1
+                    last_msg = f"last={rec['label']}:{rec['classification']}/{rec['tx_count_comparison']}"
+                refill()
+                if since_save >= 10 or (since_save > 0 and time.monotonic() - last_save >= 30.0):
+                    save_priv(done_now, last_msg)
+                    last_save = time.monotonic()
+                    since_save = 0
+
+        if since_save > 0 or not os.path.exists(priv_path):
+            save_priv(done_now, "final")
 
     # Aggregate results per class & label (NO addresses in public output)
     by_class = {}

@@ -162,26 +162,30 @@ def capacity_split(code_hash_type, kind="lock"):
     return total, min(heights), max(heights)
 
 
-def lock_has_spent(lock, max_pages=40):
+def lock_has_spent(lock, max_pages=40, max_seconds=120.0):
     """Level-1 test: True if any transaction consumed a cell under this exact lock
     (indexer io_type == 'input'). Pages from both ends; None if undetermined
-    (including if the RPC indexer repeatedly times out on this lock)."""
+    (max_pages exhausted, indexer repeatedly times out on this lock, or per-lock
+    wall-clock budget exceeded)."""
     sk = search_key(lock, "lock", "exact")
     cur = {"desc": None, "asc": None}
     done = {"desc": False, "asc": False}
+    deadline = time.monotonic() + max_seconds
     for _ in range(max_pages):
         for order in ("desc", "asc"):
             if done[order]:
                 continue
+            if time.monotonic() >= deadline:
+                return None
             p = [sk, order, "0x3e8"] + ([cur[order]] if cur[order] else [])
             r = None
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
-                    r = rpc("get_transactions", p)
+                    r = rpc("get_transactions", p, timeout=30, tries=3)
                     break
                 except RuntimeError as e:
                     if "timeout" in str(e).lower():
-                        if attempt == 2:
+                        if attempt == 1 or time.monotonic() >= deadline:
                             return None
                         time.sleep(2 * (attempt + 1))
                     else:

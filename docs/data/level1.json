@@ -1,0 +1,131 @@
+{
+  "comparison_with_preview_20261217": {
+    "delta_share_vs_preview_estimate": -0.02753964650361107,
+    "full_count_exposed_ckb": 32896379045.93868,
+    "full_count_exposed_share": 0.6993119865537627,
+    "full_count_stratum_b_exposed_share": 0.5442188745440941,
+    "preview_assumption_free_bounds": [
+      0.6785779346840397,
+      0.7672960694853541
+    ],
+    "preview_bootstrap_95": [
+      0.7043941948091526,
+      0.7435221408265275
+    ],
+    "preview_estimate_exposed_ckb": 34160674852.90648,
+    "preview_estimate_exposed_share": 0.7268516330573738,
+    "preview_run_utc": "2026-12-17T11:17:06+00:00",
+    "preview_stratum_b_sample_exposed_share": 0.5441243606106427,
+    "preview_tip_range": [
+      21281331,
+      21281423
+    ],
+    "within_preview_assumption_free_bounds": true,
+    "within_preview_bootstrap_95": false
+  },
+  "enumeration_prefix_heights": [
+    21360485,
+    21360505
+  ],
+  "mode": "full_count",
+  "nervos_dao_default_lock": {
+    "capacity_ckb": 8753182699.585745,
+    "cells": 19039,
+    "deposit_capacity_ckb": 7901169912.120827,
+    "deposit_exposed_capacity_ckb": 1367036448.4665499,
+    "deposit_exposed_share": 0.1730169663063999,
+    "exposed_capacity_ckb": 2219049235.931468,
+    "exposed_lock_share": 0.1298436844942205,
+    "exposed_locks": 2168,
+    "exposed_share": 0.2535134147304485,
+    "locks": 16697,
+    "non_20_byte_args_locks": 0,
+    "not_exposed_capacity_ckb": 6534133463.654277,
+    "not_exposed_locks": 14529,
+    "note": "Full count of default-lock locks holding Nervos DAO cells, no sampling. A deposit can be funded by someone else's inputs, so a lock can hold DAO cells without ever having spent; 'exposed' means the same lock has consumed some cell at some point.",
+    "undetermined_capacity_ckb": 0.0,
+    "undetermined_locks": 0,
+    "withdrawing_capacity_ckb": 852012787.464918,
+    "withdrawing_exposed_capacity_ckb": 852012787.464918,
+    "withdrawing_exposed_share": 1.0
+  },
+  "prefixes_enumerated": 257,
+  "reconciliation_with_census": {
+    "census_heights": [
+      21360480,
+      21360482
+    ],
+    "census_total_ckb": 47041050485.80084,
+    "diff_ckb": 12270.828491210938,
+    "diff_share": 2.608536238984467e-07,
+    "enumerated_total_ckb": 47041062756.62933,
+    "enumeration_heights": [
+      21360485,
+      21360505
+    ],
+    "note": "Small differences are expected because live UTXOs change across block heights during a multi-minute scan."
+  },
+  "rpc": "https://mainnet.ckb.dev/",
+  "run_id": "full_20261226T131616Z",
+  "run_utc": "2026-12-26T16:09:29+00:00",
+  "started_utc": "2026-12-26T13:16:16+00:00",
+  "stratum_a_large_cells": {
+    "capacity_ckb": 42827415596.84515,
+    "cells": 2645,
+    "exposed_capacity_ckb": 30603232730.915012,
+    "exposed_lock_share": 0.2664601084430674,
+    "exposed_locks": 344,
+    "exposed_share": 0.7145710826681163,
+    "locks": 1291,
+    "non_20_byte_args_locks": 0,
+    "not_exposed_capacity_ckb": 12224182865.93014,
+    "not_exposed_locks": 947,
+    "top20_exposed": 15,
+    "top20_locks_share": 0.7274133683561375,
+    "undetermined_capacity_ckb": 0.0,
+    "undetermined_locks": 0
+  },
+  "stratum_b_small_cells": {
+    "capacity_ckb": 4213647159.784183,
+    "cells": 847777,
+    "exposed_capacity_ckb": 2293146315.023667,
+    "exposed_lock_share": 0.5575003170806835,
+    "exposed_locks": 61538,
+    "exposed_share": 0.5442188745440941,
+    "locks": 110382,
+    "non_20_byte_args_locks": 20,
+    "not_exposed_capacity_ckb": 1920499594.770536,
+    "not_exposed_locks": 48843,
+    "undetermined_capacity_ckb": 1249.98998,
+    "undetermined_locks": 1
+  },
+  "threshold_ckb": 1000000,
+  "tip_at_end": {
+    "hash": "0xde450c48096b6ad092d16139de3407419dc5d8f05343c52bb68e4dff44a85eae",
+    "number": 21361609
+  },
+  "tip_at_enumeration_end": {
+    "hash": "0x8947cec0df1d1b121fffe3f4c5fda1dfec4def84061587e8cc46ad506437ca60",
+    "number": 21361542
+  },
+  "tip_at_start": {
+    "hash": "0x0e8fde476a9743d1c22d1eeaa7abe517448e4a2c960f60c0496dec89beddd093",
+    "number": 21360485
+  },
+  "total_default_lock": {
+    "capacity_ckb": 47041062756.62933,
+    "cells": 850422,
+    "exposed_capacity_ckb": 32896379045.93868,
+    "exposed_lock_share": 0.5538406252807475,
+    "exposed_locks": 61648,
+    "exposed_share": 0.6993119865537627,
+    "locks": 111310,
+    "non_20_byte_args_locks": 20,
+    "not_exposed_capacity_ckb": 14144682460.700676,
+    "not_exposed_locks": 49661,
+    "top20_exposed": 16,
+    "top20_locks_share": 0.6717671638187879,
+    "undetermined_capacity_ckb": 1249.98998,
+    "undetermined_locks": 1
+  }
+}

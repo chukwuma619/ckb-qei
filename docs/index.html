@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CKB Quantum Exposure Index — Phase 1 Snapshot</title>
+  <style>
+    :root { color-scheme: light; --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569; --line: #e2e8f0; --accent: #0f766e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.25rem; margin: 36px 0 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    h3 { font-size: 1.02rem; margin: 22px 0 8px; }
+    p.lead { color: var(--muted); margin: 0 0 18px; }
+    .banner { padding: 12px 16px; border-radius: 8px; margin: 16px 0; border: 1px solid var(--line); background: #f1f5f9; }
+    .banner.warn { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 20px 0; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+    .card .k { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .card .v { font-size: 1.55rem; font-weight: 700; margin: 4px 0; color: var(--ink); }
+    .card .s { font-size: 0.85rem; color: var(--muted); }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin: 16px 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { font-weight: 600; color: var(--muted); background: #f8fafc; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }
+    a { color: var(--accent); }
+    footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>CKB Quantum Exposure Index — Phase 1</h1>
+  <p class="lead">One-off static snapshot of CKB mainnet blocks <strong>21,360,480–21,361,864</strong> (generated <code>2026-12-26T17:15:03+00:00</code>, public RPC <code>https://mainnet.ckb.dev/</code>). Aggregates only; no address lists.</p>
+  
+  <div class="banner"><strong>Definition of "exposed":</strong> the lock's secp256k1 public key has been published on-chain because at least one committed transaction consumed a cell under that exact lock. It does <strong>not</strong> mean stolen, at risk today, or breakable with any computer that exists now. Level-1 is a lower bound.</div>
+  <div class="grid">
+    <div class="card"><div class="k">Default-Lock Exposed (Full Count)</div><div class="v">69.93%</div><div class="s">32.90B of 47.04B CKB<br/>61,648 of 111,310 locks</div></div>
+    <div class="card"><div class="k">Nervos DAO (Default Lock)</div><div class="v">25.35%</div><div class="s">2.22B of 8.75B CKB<br/>2,168 of 16,697 locks</div></div>
+    <div class="card"><div class="k">SPHINCS+ Adoption</div><div class="v">273,479,826 CKB</div><div class="s">0.55% of supply &middot; 146 cells &middot; 51 locks<br/>92.80% in Nervos DAO</div></div>
+    <div class="card"><div class="k">Validation Checks</div><div class="v">600 checks</div><div class="s">3 classes &times; 2 labels (seed 20261217)<br/>Undetermined locks: 1</div></div>
+  </div>
+  <h2>1. Observed On-Chain Measurements</h2>
+  <div class="panel"><svg viewBox="0 0 680 284" width="100%" role="img" aria-label="Default-Lock Exposure Share by Lock Balance Tier (Full Count)" style="max-width:680px;height:auto;display:block;font-family:system-ui,-apple-system,sans-serif;">
+<text x="0" y="20" font-size="13" font-weight="600" fill="#1e293b">Default-Lock Exposure Share by Lock Balance Tier (Full Count)</text>
+<text x="182" y="50.3" text-anchor="end" font-size="12" fill="#334155">&lt;1,000 CKB</text>
+<rect x="190" y="34" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="34" width="150.1" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="50.3" font-size="12" fill="#0f172a">50.9% (78,460 locks)</text>
+<text x="182" y="84.3" text-anchor="end" font-size="12" fill="#334155">1,000-10,000 CKB</text>
+<rect x="190" y="68" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="68" width="63.6" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="84.3" font-size="12" fill="#0f172a">21.5% (12,812 locks)</text>
+<text x="182" y="118.3" text-anchor="end" font-size="12" fill="#334155">10,000-100,000 CKB</text>
+<rect x="190" y="102" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="102" width="57.6" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="118.3" font-size="12" fill="#0f172a">19.5% (12,179 locks)</text>
+<text x="182" y="152.3" text-anchor="end" font-size="12" fill="#334155">100,000-1,000,000 CKB</text>
+<rect x="190" y="136" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="136" width="78.5" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="152.3" font-size="12" fill="#0f172a">26.6% (6,243 locks)</text>
+<text x="182" y="186.3" text-anchor="end" font-size="12" fill="#334155">1,000,000-10,000,000 CKB</text>
+<rect x="190" y="170" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="170" width="97.5" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="186.3" font-size="12" fill="#0f172a">33.1% (1,295 locks)</text>
+<text x="182" y="220.3" text-anchor="end" font-size="12" fill="#334155">10,000,000-100,000,000 CKB</text>
+<rect x="190" y="204" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="204" width="114.9" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="220.3" font-size="12" fill="#0f172a">38.9% (280 locks)</text>
+<text x="182" y="254.3" text-anchor="end" font-size="12" fill="#334155">&gt;=100,000,000 CKB</text>
+<rect x="190" y="238" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="238" width="244.2" height="24" rx="4" fill="#0f766e" />
+<text x="495" y="254.3" font-size="12" fill="#0f172a">82.8% (41 locks)</text>
+</svg></div>
+  <div class="panel">
+    <h3>Default-Lock Exposure by Balance Tier (Full Count, No Sampling)</h3>
+    <table><thead><tr><th>Lock Balance Tier (CKB)</th><th class="num">Locks</th><th class="num">Exposed Locks</th><th class="num">Undetermined</th><th class="num">Total CKB</th><th class="num">Exposed CKB</th><th class="num">Exposed Share</th></tr></thead><tbody><tr><td>&lt;1,000</td><td class='num'>78,460</td><td class='num'>54,458</td><td class='num'>0</td><td class='num'>11,555,209</td><td class='num'>5,879,995</td><td class='num'>50.89%</td></tr>
+<tr><td>1,000-10,000</td><td class='num'>12,812</td><td class='num'>2,836</td><td class='num'>1</td><td class='num'>48,513,567</td><td class='num'>10,454,266</td><td class='num'>21.55%</td></tr>
+<tr><td>10,000-100,000</td><td class='num'>12,179</td><td class='num'>2,304</td><td class='num'>0</td><td class='num'>422,145,820</td><td class='num'>82,377,857</td><td class='num'>19.51%</td></tr>
+<tr><td>100,000-1,000,000</td><td class='num'>6,243</td><td class='num'>1,481</td><td class='num'>0</td><td class='num'>1,741,028,392</td><td class='num'>463,438,108</td><td class='num'>26.62%</td></tr>
+<tr><td>1,000,000-10,000,000</td><td class='num'>1,295</td><td class='num'>451</td><td class='num'>0</td><td class='num'>3,445,219,622</td><td class='num'>1,138,825,271</td><td class='num'>33.06%</td></tr>
+<tr><td>10,000,000-100,000,000</td><td class='num'>280</td><td class='num'>89</td><td class='num'>0</td><td class='num'>6,953,147,187</td><td class='num'>2,707,426,138</td><td class='num'>38.94%</td></tr>
+<tr><td>&gt;=100,000,000</td><td class='num'>41</td><td class='num'>29</td><td class='num'>0</td><td class='num'>34,419,452,960</td><td class='num'>28,487,977,411</td><td class='num'>82.77%</td></tr></tbody></table>
+    <p style="font-size:0.86rem;color:#475569;margin-top:10px;">Large cells (&ge; 1M CKB): 71.46% exposed (30,603,232,731 / 42,827,415,597 CKB; 344/1,291 locks). Small cells (&lt; 1M CKB): 54.42% exposed (2,293,146,315 / 4,213,647,160 CKB; 61,538/110,382 locks).</p>
+  </div>
+  <div class="panel"><h3>Comparison with 17 Dec 2026 Preview &amp; Census Reconciliation</h3><p>The 17 Dec 2026 preview (blocks 21,281,331–21,281,423) estimated 72.69% (34.16B CKB) with a 95% bootstrap interval of 70.44%–74.35% (assumption-free bounds 67.86%–76.73%). This full count measures 69.93% (32.90B CKB), which falls outside the preview bootstrap interval (delta: -2.75 percentage points). For small cells (&lt; 1M CKB), the preview sample share was 54.41% versus 54.42% in the full count.</p><p>Census capacity total (blocks 21,360,480–21,360,482): 47,041,050,485.80 CKB. Full enumeration total (blocks 21,360,485–21,360,505): 47,041,062,756.63 CKB (difference: +12,270.83 CKB, +0.0000%, attributable to live UTXO changes between block heights).</p><p><strong>DAO deposit cross-check:</strong> 8,523,735,492.43 CKB (RPC) vs 8,523,735,492.43 CKB (CKB Explorer total_deposit, diff +0.00 CKB)</p></div>
+  <h2>2. Nervos DAO by Lock Family and Phase</h2>
+  <div class="panel"><svg viewBox="0 0 680 250" width="100%" role="img" aria-label="Nervos DAO Capacity by Lock Family" style="max-width:680px;height:auto;display:block;font-family:system-ui,-apple-system,sans-serif;">
+<text x="0" y="20" font-size="13" font-weight="600" fill="#1e293b">Nervos DAO Capacity by Lock Family</text>
+<text x="182" y="50.3" text-anchor="end" font-size="12" fill="#334155">secp256k1_blake160</text>
+<rect x="190" y="34" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="34" width="274.8" height="24" rx="4" fill="#0369a1" />
+<text x="495" y="50.3" font-size="12" fill="#0f172a">8,753,182,700 CKB (93.1%)</text>
+<text x="182" y="84.3" text-anchor="end" font-size="12" fill="#334155">sphincs_plus</text>
+<rect x="190" y="68" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="68" width="8.0" height="24" rx="4" fill="#16a34a" />
+<text x="495" y="84.3" font-size="12" fill="#0f172a">253,789,908 CKB (2.7%)</text>
+<text x="182" y="118.3" text-anchor="end" font-size="12" fill="#334155">pw_lock</text>
+<rect x="190" y="102" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="102" width="5.4" height="24" rx="4" fill="#0369a1" />
+<text x="495" y="118.3" font-size="12" fill="#0f172a">171,630,298 CKB (1.8%)</text>
+<text x="182" y="152.3" text-anchor="end" font-size="12" fill="#334155">joyid</text>
+<rect x="190" y="136" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="136" width="5.3" height="24" rx="4" fill="#0369a1" />
+<text x="495" y="152.3" font-size="12" fill="#0f172a">167,566,675 CKB (1.8%)</text>
+<text x="182" y="186.3" text-anchor="end" font-size="12" fill="#334155">omnilock</text>
+<rect x="190" y="170" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="170" width="1.5" height="24" rx="4" fill="#0369a1" />
+<text x="495" y="186.3" font-size="12" fill="#0f172a">48,056,812 CKB (0.5%)</text>
+<text x="182" y="220.3" text-anchor="end" font-size="12" fill="#334155">other</text>
+<rect x="190" y="204" width="295" height="24" rx="4" fill="#e2e8f0" />
+<rect x="190" y="204" width="0.1" height="24" rx="4" fill="#0369a1" />
+<text x="495" y="220.3" font-size="12" fill="#0f172a">3,390,678 CKB (0.0%)</text>
+</svg></div>
+  <div class="panel"><table><thead><tr><th>Lock Family</th><th class="num">Cells</th><th class="num">Distinct Locks</th><th class="num">Total CKB</th><th class="num">Deposited CKB</th><th class="num">Withdrawing CKB</th></tr></thead><tbody><tr><td><code>secp256k1_blake160</code></td><td class='num'>19,039</td><td class='num'>16,697</td><td class='num'>8,753,182,700</td><td class='num'>7,901,169,912</td><td class='num'>852,012,787</td></tr>
+<tr><td><code>sphincs_plus</code></td><td class='num'>59</td><td class='num'>10</td><td class='num'>253,789,908</td><td class='num'>253,751,908</td><td class='num'>38,000</td></tr>
+<tr><td><code>pw_lock</code></td><td class='num'>2,595</td><td class='num'>1,087</td><td class='num'>171,630,298</td><td class='num'>157,360,892</td><td class='num'>14,269,406</td></tr>
+<tr><td><code>joyid</code></td><td class='num'>282</td><td class='num'>137</td><td class='num'>167,566,675</td><td class='num'>164,833,283</td><td class='num'>2,733,392</td></tr>
+<tr><td><code>omnilock</code></td><td class='num'>137</td><td class='num'>90</td><td class='num'>48,056,812</td><td class='num'>43,461,398</td><td class='num'>4,595,414</td></tr>
+<tr><td><code>other</code></td><td class='num'>214</td><td class='num'>2</td><td class='num'>3,390,678</td><td class='num'>3,158,098</td><td class='num'>232,580</td></tr></tbody></table></div>
+  <h2>3. Classification Validation</h2>
+  <div class="panel"><table><thead><tr><th>Class</th><th>Label &amp; Check</th><th class="num">Passed / Conclusive</th><th class="num">Failed</th><th class="num">Original inconclusive</th><th class="num">Resolved with another tx</th><th class="num">Supplemental</th><th class="num">Final inconclusive</th><th>95% Error Interval</th></tr></thead><tbody><tr><td>Large cells (&gt;= 1M CKB)</td><td>Exposed (sig recovery)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>1</td><td class='num'>1</td><td class='num'>0</td><td class='num'>0</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr><tr><td>Large cells (&gt;= 1M CKB)</td><td>Not exposed (Explorer)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>2</td><td class='num'>0</td><td class='num'>2</td><td class='num'>2</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr><tr><td>Small cells (&lt; 1M CKB)</td><td>Exposed (sig recovery)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr><tr><td>Small cells (&lt; 1M CKB)</td><td>Not exposed (Explorer)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>1</td><td class='num'>0</td><td class='num'>1</td><td class='num'>1</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr><tr><td>Nervos DAO (default lock)</td><td>Exposed (sig recovery)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>1</td><td class='num'>1</td><td class='num'>0</td><td class='num'>0</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr><tr><td>Nervos DAO (default lock)</td><td>Not exposed (Explorer)</td><td class='num'>100/100</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td class='num'>0</td><td>[0.00%, 3.62%] (rule of three &lt;= 3.00%)</td></tr></tbody></table><p style="font-size:0.88rem;color:#475569;margin-top:10px;"><strong>Explorer vs RPC tx counts:</strong> 600 checks: Explorer and RPC transaction counts matched; 1 check: counts differed and the difference could not be fully resolved from raw transactions; 2 checks: not compared because the RPC indexer listing hit its page cap for a high-activity address<br/><strong>Cross-run consistency:</strong> Not run: no earlier full-count exposure cache was available to compare against. The check runs automatically when an earlier full run exists.</p><p style='font-size:0.88rem;color:#475569;margin-top:8px;'>The original seeded sample had 100 locks in each of the six groups. 5 of those checks did not reach a result: 2 exposed locks were skipped because the first spending transaction found had more than 300 inputs, and 3 not-exposed locks were inconclusive because the Explorer showed only part of the input list of some of their transactions and the raw-transaction lookup gave up on transactions with more than 1,000 inputs. That left 4 groups short of 100 conclusive checks (large cells, exposed: 99; large cells, not exposed: 98; small cells, not exposed: 99; Nervos DAO, exposed: 99).</p><p style='font-size:0.88rem;color:#475569;margin-top:8px;'>The 2 skipped exposed checks (Nervos DAO exposed, large cells exposed) were then resolved with another spending transaction of the same lock that had fewer inputs. Signature recovery on those transactions passed for 2 of 2.</p><p style='font-size:0.88rem;color:#475569;margin-top:8px;'>The 3 not-exposed checks that were inconclusive were left as inconclusive; they were not retried. To bring every group to at least 100 conclusive checks, supplemental locks were drawn: 2 for large cells not exposed (2 pass); 1 for small cells not exposed (1 pass). Supplemental locks were drawn from the same class/label population, excluding that group&#x27;s original sample, using the same seeded RNG (seed 20261217) continued after the six original draws, groups in the order large cells, small cells, Nervos DAO, and within each class exposed then not exposed. Each draw was checked with the same functions as the original checks, and drawing continued until the group reached 100 conclusive checks.</p><p style='font-size:0.88rem;color:#475569;margin-top:8px;'>Sampling note: supplements were only added to groups that fell short, and only because some original checks were inconclusive. So those groups ended up with slightly more than 100 checks, and the choice to add supplements depended on the original outcomes. The supplemental locks themselves were picked at random from the rest of the same group, not by hand. Inconclusive checks have no pass or fail result, so the error intervals only count conclusive checks. The original inconclusive results are kept in the table and in data/validation.json under original_sample.</p></div>
+  <h2>4. Conditional Quantum Interpretation</h2>
+  <div class="panel"><p>The figures above are observed facts about on-chain spend history and recoverable secp256k1 signatures. <strong>If</strong> a cryptographically relevant quantum computer capable of running Shor's algorithm against secp256k1 ever existed, public keys already published on-chain would be the ones it could target offline. This snapshot makes no timeline claim and does not mean any funds are at risk today.</p><p>Level-1 is strictly a lower bound: keys revealed through other locks on CKB, on other chains, or off-chain (such as xpubs, co-signers, or channel opens) are not counted here.</p></div>
+  <h2>5. Snapshot Files</h2>
+  <div class="panel"><ul><li><a href="./data/report.json">data/report.json</a> &mdash; combined aggregate report JSON</li><li><a href="./data/census.json">data/census.json</a> &mdash; capacity census, SPHINCS+ metrics, and Explorer DAO cross-check</li><li><a href="./data/level1.json">data/level1.json</a> &mdash; full Level-1 exposure counts and preview comparison</li><li><a href="./data/validation.json">data/validation.json</a> &mdash; per-class validation counts and 95% error intervals</li><li><a href="./data/balance_tiers.csv">data/balance_tiers.csv</a> &mdash; exposure by lock balance tier</li><li><a href="./data/dao_by_lock.csv">data/dao_by_lock.csv</a> &mdash; Nervos DAO breakdown by lock family and phase</li></ul></div>
+  <footer>CKB Quantum Exposure Index (Phase 1) &middot; Static one-off snapshot built directly from repository JSON/CSV files. No server, no tracking, no address lists.</footer>
+</main>
+</body>
+</html>

@@ -187,46 +187,88 @@ def enumerate_prefixes(prefixes, run_dir, workers):
     return merged, (min(prefix_tips) if prefix_tips else None), (max(prefix_tips) if prefix_tips else None)
 
 
-def check_exposure_all(args_list, run_dir, workers, checkpoint_every=500):
-    """Stage 2: check lock_has_spent once for each unique lock, with fresh-per-run cache and checkpointing."""
+def check_exposure_all(args_list, run_dir, workers, checkpoint_every=250, checkpoint_seconds=60.0):
+    """Stage 2: check lock_has_spent once for each unique lock, saving completed results
+    independently of submission order with bounded in-flight concurrency and periodic checkpoints."""
     exp_path = os.path.join(run_dir, "exposure.json")
-    exposure = json.load(open(exp_path, encoding="utf-8")) if os.path.exists(exp_path) else {}
+    if os.path.exists(exp_path):
+        with open(exp_path, encoding="utf-8") as f:
+            exposure = json.load(f)
+    else:
+        exposure = {}
     unique_args = sorted(set(args_list))
     todo = [a for a in unique_args if a not in exposure]
+    already_done = len(unique_args) - len(todo)
     print(
         f"stage 2 (exposure): {len(unique_args)} unique locks "
-        f"({len(unique_args) - len(todo)} already checked in this run, {len(todo)} todo)",
+        f"({already_done} already checked in this run, {len(todo)} todo)",
         flush=True,
     )
 
     if not todo:
         return exposure
 
-    lock_mu = threading.Lock()
-    t0 = time.time()
+    t0 = time.monotonic()
+    last_save = t0
     checked = 0
+    since_save = 0
+    max_in_flight = max(workers * 4, 8)
+    it = iter(todo)
+    in_flight = {}
 
     def work(a):
         return a, lock_has_spent(script(SECP256K1_BLAKE160, a))
 
+    def save_checkpoint():
+        nonlocal last_save, since_save
+        write_json(exp_path, exposure)
+        last_save = time.monotonic()
+        since_save = 0
+        elapsed = last_save - t0
+        rate = checked / elapsed if elapsed > 0 else 0
+        eta = (len(todo) - checked) / rate if rate > 0 else 0
+        total_done = already_done + checked
+        print(
+            f"  checked {total_done}/{len(unique_args)} locks "
+            f"({100.0 * total_done / len(unique_args):.1f}%, {rate:.1f}/s, eta={eta / 60:.1f}m)",
+            flush=True,
+        )
+
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        for a, res in ex.map(work, todo):
-            with lock_mu:
+        def refill():
+            while len(in_flight) < max_in_flight:
+                try:
+                    a = next(it)
+                except StopIteration:
+                    break
+                in_flight[ex.submit(work, a)] = time.monotonic()
+
+        refill()
+        while in_flight:
+            done_futs, _ = cf.wait(in_flight.keys(), timeout=30.0, return_when=cf.FIRST_COMPLETED)
+            now = time.monotonic()
+            if not done_futs:
+                oldest = max(now - started for started in in_flight.values())
+                print(
+                    f"  waiting: {len(in_flight)} locks in-flight, oldest running {oldest:.0f}s "
+                    f"(saved {already_done + checked - since_save}/{len(unique_args)})",
+                    flush=True,
+                )
+                if since_save > 0 and now - last_save >= checkpoint_seconds:
+                    save_checkpoint()
+                continue
+            for fut in done_futs:
+                in_flight.pop(fut)
+                a, res = fut.result()
                 exposure[a] = res
                 checked += 1
-                if checked % checkpoint_every == 0 or checked == len(todo):
-                    write_json(exp_path, exposure)
-                    elapsed = time.time() - t0
-                    rate = checked / elapsed if elapsed > 0 else 0
-                    eta = (len(todo) - checked) / rate if rate > 0 else 0
-                    total_done = len(unique_args) - len(todo) + checked
-                    print(
-                        f"  checked {total_done}/{len(unique_args)} locks "
-                        f"({100.0 * total_done / len(unique_args):.1f}%, {rate:.1f}/s, eta={eta / 60:.1f}m)",
-                        flush=True,
-                    )
+                since_save += 1
+            refill()
+            if since_save >= checkpoint_every or (since_save > 0 and time.monotonic() - last_save >= checkpoint_seconds):
+                save_checkpoint()
 
-    write_json(exp_path, exposure)
+    if since_save > 0 or not os.path.exists(exp_path):
+        write_json(exp_path, exposure)
     return exposure
 
 
