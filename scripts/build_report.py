@@ -1,6 +1,6 @@
-"""Build public aggregate report (data/report.json, REPORT.md), one-off static HTML page
-(docs/index.html, suitable for GitHub Pages with zero external dependencies), and plain-language
-Nervos Talk post draft (TALK_POST_DRAFT.md) directly from the aggregate snapshot files in data/.
+"""Build public aggregate report (data/report.json, REPORT.md) and one-off static HTML page
+(docs/index.html, suitable for GitHub Pages with zero external dependencies) directly from the
+aggregate snapshot files in data/.
 
 Never fabricates numbers. Refuses to treat partial/preview data as a final full-count report unless
 --allow-non-final is explicitly passed (in which case all outputs are watermarked as non-final)."""
@@ -273,7 +273,7 @@ def validation_followup_notes(validation):
     return notes
 
 
-def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukwuma619.github.io/ckb-qei/"):
+def build_all(data_dir, out_root, allow_non_final=False):
     with open(os.path.join(data_dir, "census.json"), encoding="utf-8") as f:
         census = json.load(f)
     with open(os.path.join(data_dir, "level1.json"), encoding="utf-8") as f:
@@ -805,209 +805,16 @@ def build_all(data_dir, out_root, allow_non_final=False, site_url="https://chukw
     with open(os.path.join(docs_dir, "index.html"), "w", encoding="utf-8") as f:
         f.write(index_html)
 
-    fu = validation.get("follow_up")
-    target = validation.get("target_n_per_class_and_label", 100)
-    planned = validation.get("total_checks_planned", 0)
-    tx_total = sum(tx_cmp.values()) if tx_cmp else 0
-    if fu:
-        orig_by_cls = validation.get("original_sample", {}).get("by_class", {})
-        nc_counts = _tally_original_non_conclusive(orig_by_cls)
-        n_orig_nc = sum(nc_counts.values())
-        reasons_str = _describe_non_conclusive_reasons(nc_counts)
-        resolved = fu.get("resolved_original_checks", [])
-        n_resolved = len(resolved)
-        n_resolved_pass = sum(1 for r in resolved if r.get("resolved_outcome") == "pass")
-        supp_map = fu.get("supplemental_samples", {})
-        n_supp = sum(d["drawn"] for d in supp_map.values())
-        n_supp_groups = len(supp_map)
-        supp_pass = sum(c for d in supp_map.values() for k, c in d["outcomes"].items() if k == "pass")
-        orig_short = []
-        names = {"large_cells": "large cells", "small_cells": "small cells", "dao": "DAO"}
-        for cls in ("large_cells", "small_cells", "dao"):
-            for lab in ("exposed", "not_exposed"):
-                o = orig_by_cls.get(cls, {}).get(lab, {})
-                if o and o.get("conclusive_n", 0) < target:
-                    orig_short.append(f"{names[cls]} {'exposed' if lab == 'exposed' else 'not exposed'} {o['conclusive_n']}")
-        min_conc = min(
-            validation["by_class"][c][l]["conclusive_n"]
-            for c in ("large_cells", "small_cells", "dao")
-            for l in ("exposed", "not_exposed")
-        )
-        n_unresolved_orig = n_orig_nc - n_resolved
-        supp_para = ""
-        if n_resolved > 0:
-            supp_para += (
-                f"For the {fmt_int(n_resolved)} resolved original {'check' if n_resolved == 1 else 'checks'}, "
-                f"an alternative raw transaction of the same lock was checked and {fmt_int(n_resolved_pass)} of {fmt_int(n_resolved)} passed. "
-            )
-        if n_supp > 0:
-            supp_para += (
-                (f"The remaining {fmt_int(n_unresolved_orig)} inconclusive {'check was' if n_unresolved_orig == 1 else 'checks were'} left as they were, and " if n_unresolved_orig > 0 else "")
-                + f"{fmt_int(n_supp)} extra {'lock was' if n_supp == 1 else 'locks were'} drawn at random from the same "
-                f"{'group' if n_supp_groups == 1 else f'{n_supp_groups} groups'}, using the same seed, until each group reached {fmt_int(target)} conclusive checks. "
-                f"{fmt_int(supp_pass)} of those {fmt_int(n_supp)} passed. "
-                f"Because the extras were only added where checks came back inconclusive, "
-                f"{'that group' if n_supp_groups == 1 else f'those {n_supp_groups} groups'} ended up with more than {fmt_int(target)} checks. "
-                f"The extra locks were still chosen at random, not by hand."
-            )
-        if tot_failed == 0 and min_conc > 0:
-            bound_sentence = f"With no failures in {fmt_int(min_conc)} conclusive checks, the 95% rule-of-three upper bound on the misclassification rate in each group is about {fmt_pct(3.0 / min_conc, 2)}."
-        else:
-            bound_sentence = f"Per-group 95% Clopper-Pearson misclassification intervals are reported in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
-        val_text = (
-            f"The proposal asks for at least {fmt_int(target)} checked locks in each of six groups: large cells, small cells and default-lock DAO, "
-            f"each split into exposed and not exposed. The first seeded sample (seed {validation['seed']}) drew up to {fmt_int(target)} locks per group, "
-            f"{fmt_int(planned)} in total. "
-            + (
-                f"{fmt_int(n_orig_nc)} of those checks didn't reach a result: {reasons_str}. "
-                + (f"That left {len(orig_short)} {'group' if len(orig_short) == 1 else 'groups'} under {fmt_int(target)} conclusive checks ({', '.join(orig_short)})." if orig_short else "")
-                if n_orig_nc > 0
-                else "All original checks reached a conclusive result."
-            )
-            + (f"\n\n{supp_para.strip()}" if supp_para.strip() else "")
-            + f"\n\nIn the end, the smallest group has {fmt_int(min_conc)} conclusive checks. "
-            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} exposed checks passed "
-            f"signature recovery from the raw transaction, and {fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} "
-            f"not-exposed checks passed the Explorer check, with {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}. "
-            f"{bound_sentence} "
-            f"The Explorer and RPC transaction counts matched for {fmt_int(tx_cmp.get('exact_match', 0))} of the {fmt_int(tx_total)} checks. "
-            f"The per-group numbers, including the original inconclusive results, are in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
-        )
-    else:
-        tot_inc = ov.get("exposed", {}).get("inconclusive_or_skipped", 0) + ov.get("not_exposed", {}).get("inconclusive_or_skipped", 0)
-        tot_conc = tot_exp_conc + tot_nexp_conc
-        tx_exact = tx_cmp.get("exact_match", 0)
-        tx_meta_diff = tx_cmp.get("exact_tx_set_explorer_meta_diff", 0)
-        if tx_meta_diff and tx_exact + tx_meta_diff == tx_total:
-            tx_sentence = (
-                f"Explorer and RPC transaction counts matched exactly for {fmt_int(tx_exact)} of the {fmt_int(tx_total)} checks; "
-                f"for the remaining {fmt_int(tx_meta_diff)}, Explorer's pagination counter differed from the RPC count, "
-                f"but listing transactions from both ends confirmed the exact same transaction set."
-            )
-        elif tx_cmp:
-            tx_sentence = f"Explorer vs RPC transaction counts: {describe_tx_cmp(tx_cmp)}."
-        else:
-            tx_sentence = "Explorer vs RPC transaction-count comparison was not available."
-        if tot_inc == 0:
-            conc_sentence = f"Every check reached a conclusive result ({fmt_int(tot_inc)} inconclusive, {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}):"
-        else:
-            conc_sentence = f"{fmt_int(tot_conc)} checks reached a conclusive result ({fmt_int(tot_inc)} inconclusive, {fmt_int(tot_failed)} {'failure' if tot_failed == 1 else 'failures'}):"
-        group_stats = [
-            validation.get("by_class", {}).get(c, {}).get(l, {})
-            for c in ("large_cells", "small_cells", "dao")
-            for l in ("exposed", "not_exposed")
-        ]
-        group_conc = [g.get("conclusive_n", 0) for g in group_stats if g]
-        min_group_conc = min(group_conc) if group_conc else 0
-        if tot_failed == 0 and min_group_conc > 0:
-            cp_uppers = [
-                g.get("error_interval", {}).get("clopper_pearson_95", [None, None])[1]
-                for g in group_stats
-                if g.get("error_interval", {}).get("clopper_pearson_95", [None, None])[1] is not None
-            ]
-            r3_uppers = [
-                g.get("error_interval", {}).get("rule_of_three_95_upper")
-                for g in group_stats
-                if g.get("error_interval", {}).get("rule_of_three_95_upper") is not None
-            ]
-            worst_cp = max(cp_uppers) if cp_uppers else None
-            worst_r3 = max(r3_uppers) if r3_uppers else (3.0 / min_group_conc)
-            ov_cp_vals = [
-                ov.get(l, {}).get("error_interval", {}).get("clopper_pearson_95", [None, None])[1]
-                for l in ("exposed", "not_exposed")
-                if ov.get(l, {}).get("error_interval", {}).get("clopper_pearson_95", [None, None])[1] is not None
-            ]
-            ov_conc_vals = [ov.get(l, {}).get("conclusive_n", 0) for l in ("exposed", "not_exposed")]
-            ov_note = ""
-            if ov_cp_vals and len(set(ov_conc_vals)) == 1:
-                ov_note = f"; overall 0.00%–{fmt_pct(max(ov_cp_vals), 2)} across {fmt_int(ov_conc_vals[0])} checks per label"
-            elif ov_cp_vals:
-                ov_note = f"; overall upper bound {fmt_pct(max(ov_cp_vals), 2)}"
-            cp_part = f" (exact Clopper-Pearson 0.00%–{fmt_pct(worst_cp, 2)}{ov_note})" if worst_cp is not None else ""
-            bound_sentence = (
-                f"With 0 failures in at least {fmt_int(min_group_conc)} conclusive checks per group, "
-                f"the 95% rule-of-three upper bound on the misclassification rate in each group is about {fmt_pct(worst_r3, 2)}{cp_part}."
-            )
-        else:
-            bound_sentence = f"Per-group 95% Clopper-Pearson misclassification intervals are reported in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
-        val_text = (
-            f"The methodology calls for up to {fmt_int(target)} checked locks in each of six groups: large cells, small cells, and default-lock DAO, each split into exposed and not exposed "
-            f"({fmt_int(planned)} checks total, seed {validation['seed']}). "
-            f"{conc_sentence} "
-            f"{fmt_int(tot_exp_pass)} of {fmt_int(tot_exp_conc)} exposed checks passed secp256k1 signature recovery on a raw spending transaction, and "
-            f"{fmt_int(tot_nexp_pass)} of {fmt_int(tot_nexp_conc)} not-exposed checks passed the independent CKB Explorer check "
-            f"(resolving truncated input lists through Explorer's full transaction endpoint). "
-            f"{bound_sentence} "
-            f"{tx_sentence} Per-group numbers are in {BT}data/validation.json{BT} and {BT}REPORT.md{BT}."
-        )
-    undet_n = tot["undetermined_locks"]
-    undet_word = "lock" if undet_n == 1 else "locks"
-    if dao_xcheck is None:
-        dao_xcheck_sentence = f"The Explorer {BT}total_deposit{BT} cross-check was unavailable during this run."
-    elif dao_xcheck_diff is not None and abs(dao_xcheck_diff) < 1e-6:
-        dao_xcheck_sentence = (
-            f"The DAO deposit total from the RPC ({fmt_ckb(census['dao_deposit_ckb'], 2)} CKB) matches the Explorer's {BT}total_deposit{BT} "
-            f"({fmt_ckb(dao_xcheck, 2)} CKB)."
-        )
-    else:
-        dao_xcheck_sentence = (
-            f"The DAO deposit total from the RPC ({fmt_ckb(census['dao_deposit_ckb'], 2)} CKB) differed from the Explorer's {BT}total_deposit{BT} "
-            f"({fmt_ckb(dao_xcheck, 2)} CKB) by {dao_xcheck_diff:+,.2f} CKB."
-        )
-
-    inside_free = prev_cmp.get("within_preview_assumption_free_bounds") if prev_cmp else None
-    talk_draft = (
-        f"{banner_md}The CKB Quantum Exposure Index full count is finished. Below are the results from CKB mainnet, "
-        f"taken between blocks {h_start:,} and {h_end:,}.\n\n"
-        "\"Exposed\" here only means the lock has spent at least once on-chain, so its compressed secp256k1 public key can be "
-        "recovered from the witness. It doesn't mean the funds were stolen or that anyone can break them today.\n\n"
-        "Results\n\n"
-        f"Every default lock was counted, with no sampling. There are {fmt_ckb(tot['capacity_ckb'])} CKB under the default lock "
-        f"({BT}secp256k1_blake160{BT}), spread over {fmt_int(tot['locks'])} locks and {fmt_int(tot['cells'])} cells. "
-        f"Of that, {fmt_ckb(tot['exposed_capacity_ckb'])} CKB ({fmt_pct(tot['exposed_share'])}) sits under locks that have spent before. "
-        f"That's {fmt_int(tot['exposed_locks'])} locks, or {fmt_pct(tot['exposed_lock_share'])} of all default locks. "
-        f"{fmt_int(undet_n)} {undet_word} ({fmt_ckb(tot['undetermined_capacity_ckb'])} CKB) couldn't be classified and is reported separately.\n\n"
-        f"- Large cells (locks holding at least one cell of 1M CKB or more): {fmt_pct(sa['exposed_share'])} exposed, "
-        f"{fmt_ckb(sa['exposed_capacity_ckb'])} of {fmt_ckb(sa['capacity_ckb'])} CKB ({fmt_int(sa['exposed_locks'])} of {fmt_int(sa['locks'])} locks).\n"
-        f"- Small cells (locks holding at least one cell under 1M CKB): {fmt_pct(sb['exposed_share'])} exposed, "
-        f"{fmt_ckb(sb['exposed_capacity_ckb'])} of {fmt_ckb(sb['capacity_ckb'])} CKB ({fmt_int(sb['exposed_locks'])} of {fmt_int(sb['locks'])} locks).\n"
-        f"- Nervos DAO holds {fmt_ckb(census['dao_total_ckb'])} CKB in total across {fmt_int(census['dao_cells'])} cells. "
-        f"{dao_xcheck_sentence} For DAO cells under the default lock, {fmt_pct(dao['exposed_share'])} of the CKB is under locks that have spent before "
-        f"({fmt_ckb(dao['exposed_capacity_ckb'])} of {fmt_ckb(dao['capacity_ckb'])} CKB, {fmt_int(dao['exposed_locks'])} of {fmt_int(dao['locks'])} locks).\n"
-        f"- SPHINCS+ locks hold {fmt_ckb(census['sphincs_plus_total_ckb'])} CKB, which is {fmt_pct(census.get('sphincs_plus_share_of_circulating'))} of circulating supply, "
-        f"in {fmt_int(census.get('sphincs_plus_cells'))} cells under {fmt_int(census.get('sphincs_plus_distinct_locks'))} distinct locks. "
-        f"{fmt_pct(census.get('sphincs_plus_share_in_dao'))} of that is in Nervos DAO.\n\n"
-        "A lock can hold both large and small cells, so the large-cell and small-cell groups overlap and their lock counts don't add up to the total.\n\n"
-        "Compared with the 17 Dec preview\n\n"
-        f"{strip_md(prev_md)}"
-        + (" The full count is still inside the preview's assumption-free bounds." if inside_free else "")
-        + "\n\n"
-        f"Validation\n\n{val_text}\n\n"
-        "What this means for quantum risk\n\n"
-        "If a quantum computer able to run Shor's algorithm against secp256k1 ever exists, the public keys already on-chain are the ones "
-        "it could attack offline. I'm not making any claim about if or when that will happen. The figure is also a lower bound, because a key "
-        "revealed through another lock type, or off-chain, won't show up in a scan of default-lock spends.\n\n"
-        "Code, report and reproduction\n\n"
-        "- Code, full report, methodology, and the aggregate JSON/CSV files: https://github.com/chukwuma619/ckb-qei\n"
-        f"- Static report page: {site_url}\n"
-        f"- {BT}./reproduce.sh{BT} reruns the whole thing against the public RPC (see {BT}REPRODUCTION.md{BT}), and {BT}lock_has_spent{BT} in "
-        f"{BT}qei/common.py{BT} checks a single lock locally. A rerun reads the chain as it is at that time, so the numbers will move a bit as cells are "
-        f"created and spent. Only aggregates are published. The per-lock working files stay local in {BT}cache/{BT}.\n"
-    )
-    with open(os.path.join(out_root, "TALK_POST_DRAFT.md"), "w", encoding="utf-8") as f:
-        f.write(talk_draft)
-
-    print(f"Built report.json, REPORT.md, docs/index.html, and TALK_POST_DRAFT.md (status={report_json['status']})")
+    print(f"Built report.json, REPORT.md, and docs/index.html (status={report_json['status']})")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build public aggregate report, static HTML page, and Talk post draft")
+    ap = argparse.ArgumentParser(description="Build public aggregate report and static HTML page")
     ap.add_argument("--data-dir", default="data", help="Directory containing census.json, level1.json, validation.json")
-    ap.add_argument("--out-root", default=".", help="Repo root for REPORT.md, docs/index.html, TALK_POST_DRAFT.md")
+    ap.add_argument("--out-root", default=".", help="Repo root for REPORT.md and docs/index.html")
     ap.add_argument("--allow-non-final", action="store_true", help="Allow building watermarked outputs from non-final snapshots")
-    ap.add_argument("--site-url", default="https://chukwuma619.github.io/ckb-qei/", help="Published static report URL for TALK_POST_DRAFT.md")
     args = ap.parse_args()
-    build_all(args.data_dir, args.out_root, allow_non_final=args.allow_non_final, site_url=args.site_url)
+    build_all(args.data_dir, args.out_root, allow_non_final=args.allow_non_final)
 
 
 if __name__ == "__main__":

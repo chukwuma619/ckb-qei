@@ -57,8 +57,8 @@ What `./reproduce.sh` runs, in order:
    with the same seed until the group reaches 100 conclusive checks. The original `data/validation.json` is kept
    in `cache/runs/<run_id>/validation_public_original.json`, and the rewritten `data/validation.json` preserves
    original counts under `original_sample`.
-5. `scripts/build_report.py` (< 1 sec): generates `data/report.json`, `REPORT.md`, `docs/index.html`,
-   and `TALK_POST_DRAFT.md` directly from the aggregate files in `data/`.
+5. `scripts/build_report.py` (< 1 sec): generates `data/report.json`, `REPORT.md`, and `docs/index.html`
+   directly from the aggregate files in `data/`.
 
 ## 4. Resuming an interrupted scan
 

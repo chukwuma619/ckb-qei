@@ -386,7 +386,7 @@ class TestQei(unittest.TestCase):
                 w.writerow({"lock": "secp256k1_blake160", "cells": 20000, "distinct_locks": 16700, "capacity_ckb": 8760000000, "deposit_ckb": 8000000000, "withdrawing_ckb": 760000000})
 
             build_report.build_all(dd, td, allow_non_final=False)
-            for p in ("REPORT.md", "TALK_POST_DRAFT.md", "docs/index.html", "data/report.json"):
+            for p in ("REPORT.md", "docs/index.html", "data/report.json"):
                 full_p = os.path.join(td, p)
                 self.assertTrue(os.path.exists(full_p), f"missing {p}")
                 with open(full_p, encoding="utf-8") as f:
@@ -451,15 +451,13 @@ class TestQei(unittest.TestCase):
             with open(os.path.join(dd, "validation.json"), "w", encoding="utf-8") as f:
                 json.dump(val_fu, f)
             build_report.build_all(dd, td, allow_non_final=False)
-            with open(os.path.join(td, "TALK_POST_DRAFT.md"), encoding="utf-8") as f:
-                draft = f.read()
-            self.assertNotIn("600 in total", draft)
-            self.assertNotIn("Five of those checks", draft)
-            self.assertNotIn("about 3%", draft)
-            self.assertNotIn("once it's published", draft)
-            self.assertIn("300 in total", draft)
-            self.assertIn("differed from the Explorer", draft)
-            self.assertIn("0 locks", draft)
+            with open(os.path.join(td, "REPORT.md"), encoding="utf-8") as f:
+                report_fu = f.read()
+            self.assertNotIn("up to 100 locks", report_fu)
+            self.assertIn("up to 50 locks", report_fu)
+            self.assertIn("2 of those checks did not reach a result", report_fu)
+            self.assertIn("+20,000,000.00 CKB", report_fu)
+            self.assertIn("0 locks", report_fu)
             with open(os.path.join(td, "docs/index.html"), encoding="utf-8") as f:
                 page = f.read()
             self.assertIn("301 checks", page)
@@ -489,17 +487,17 @@ class TestQei(unittest.TestCase):
             with open(os.path.join(dd, "validation.json"), "w", encoding="utf-8") as f:
                 json.dump(val_nofu, f)
             build_report.build_all(dd, td, allow_non_final=False)
-            with open(os.path.join(td, "TALK_POST_DRAFT.md"), encoding="utf-8") as f:
-                draft_nofu = f.read()
-            self.assertNotIn("100 checked locks", draft_nofu)
-            self.assertNotIn("about 3%", draft_nofu)
-            self.assertNotIn("3.62%", draft_nofu)
-            self.assertNotIn("1.22%", draft_nofu)
-            self.assertNotIn("off by 1", draft_nofu)
-            self.assertNotIn("Every check reached a conclusive result", draft_nofu)
-            self.assertIn("up to 50 checked locks", draft_nofu)
-            self.assertIn("2 inconclusive, 1 failure", draft_nofu)
-            self.assertIn("pagination counter differed", draft_nofu)
+            with open(os.path.join(td, "REPORT.md"), encoding="utf-8") as f:
+                report_nofu = f.read()
+            self.assertNotIn("Original inconclusive / skipped", report_nofu)
+            self.assertIn("seed=99", report_nofu)
+            self.assertIn("pagination counter differed", report_nofu)
+            with open(os.path.join(td, "docs/index.html"), encoding="utf-8") as f:
+                page_nofu = f.read()
+            self.assertIn("300 checks", page_nofu)
+            self.assertIn("1 failure", page_nofu)
+            self.assertIn("2 inconclusive", page_nofu)
+            self.assertIn("pagination counter differed", page_nofu)
 
     def test_check_exposure_all_saves_out_of_order(self):
         import time as _time
