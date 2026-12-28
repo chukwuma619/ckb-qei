@@ -63,3 +63,7 @@ REPRODUCTION.md            Third-party reproduction guide
 `data/` and `docs/` contain aggregates only: totals, shares, balance tiers covering many locks each, and
 validation outcome counts. No addresses or per-lock results are published. Per-lock working files stay in
 `cache/` (gitignored).
+
+## License
+
+MIT — see [LICENSE](LICENSE).
